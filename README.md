@@ -52,3 +52,6 @@
   - `MainActivity.java`: 앱 첫 화면
 - `app/src/main/res/`: 레이아웃, 아이콘, 테마 색상 (`values/colors.xml`은 낮, `values-night/colors.xml`은 다크 모드)
 - `release/`: 빌드된 APK
+
+## Notice
+해당 프로젝트는 클로드를 활용하야 제작되었습니다
