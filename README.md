@@ -5,7 +5,7 @@
 
 ## 바로 설치하기
 
-최신 버전: [`release/CheckMemo-1.0.apk`](release/CheckMemo-1.0.apk)
+최신버전: [Releases](https://github.com/HILLNET2579/CheckMemo/releases/latest)
 
 1. 휴대폰에서 이 파일을 내려받아 눌러 설치 ("출처를 알 수 없는 앱" 설치 허용 필요)
    - 개인용 테스트 서명이라 Play 프로텍트 경고가 뜰 수 있습니다. '무시하고 설치' 눌러 진행 가능합니다.
