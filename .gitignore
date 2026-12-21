@@ -15,6 +15,8 @@ captures/
 .cxx/
 *.aab
 *.apk
+# the built app that is shared on purpose
+!release/*.apk
 output-metadata.json
 
 # IntelliJ

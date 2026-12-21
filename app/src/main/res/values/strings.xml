@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">체크 메모</string>
+    <string name="widget_desc">메모와 체크 항목을 홈 화면에서 바로 관리해요</string>
+    <string name="title">메모</string>
+    <string name="empty">메모 없음</string>
+    <string name="undo">되돌리기</string>
+    <string name="add">추가</string>
+    <string name="edit">편집</string>
+    <string name="done">편집 끝</string>
+    <string name="theme">테마</string>
+    <string name="delete">삭제</string>
+    <string name="up">위로</string>
+    <string name="down">아래로</string>
+</resources>

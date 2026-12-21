@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="t0_ground">#1C1A16</color>
+    <color name="t0_ink">#F5F0E1</color>
+    <color name="t0_soft">#BDB6A6</color>
+    <color name="t0_box">#2A2722</color>
+    <color name="t0_accent">#F3EDDA</color>
+    <color name="t0_on_accent">#1C1A16</color>
+    <color name="t0_track">#3E3A31</color>
+    <color name="t1_ground">#121212</color>
+    <color name="t1_ink">#F2F2F2</color>
+    <color name="t1_soft">#B5B5B5</color>
+    <color name="t1_box">#1E1E1E</color>
+    <color name="t1_accent">#F2F2F2</color>
+    <color name="t1_on_accent">#121212</color>
+    <color name="t1_track">#363636</color>
+    <color name="t2_ground">#1B231C</color>
+    <color name="t2_ink">#E6EDE3</color>
+    <color name="t2_soft">#AEBBAF</color>
+    <color name="t2_box">#243026</color>
+    <color name="t2_accent">#B9D3BE</color>
+    <color name="t2_on_accent">#1B231C</color>
+    <color name="t2_track">#38473C</color>
+    <color name="t3_ground">#141B26</color>
+    <color name="t3_ink">#E7EEF8</color>
+    <color name="t3_soft">#AEB9C8</color>
+    <color name="t3_box">#1C2636</color>
+    <color name="t3_accent">#BCD0EE</color>
+    <color name="t3_on_accent">#141B26</color>
+    <color name="t3_track">#313F55</color>
+    <color name="error">#F2B8B5</color>
+</resources>
