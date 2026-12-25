@@ -51,4 +51,15 @@
         android:maxLines="2"
         android:textColor="@color/t0_ink"
         android:textSize="15sp" />
+
+    <TextView
+        android:id="@+id/dday"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:maxLines="1"
+        android:textColor="@color/t0_soft"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
 </LinearLayout>

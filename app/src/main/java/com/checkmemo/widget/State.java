@@ -4,6 +4,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
@@ -11,6 +12,7 @@ import java.util.UUID;
  * State: {v:2, next, theme, docs:[doc]}. Doc: {id, uid, name, mod, items, trash}.
  * An item: {id, uid, mod, text} is a plain memo; with "check" (true/false) it is a check item,
  * and "on"/"off" hold the words shown when checked/unchecked (absent: a box).
+ * "due" is its target date, and "autoDelete" deletes it from the next day on.
  * "id" is only for this device; "uid" is the same on every device. "mod" is the time of the last change.
  */
 final class State {
@@ -20,7 +22,7 @@ final class State {
     static final int MAX_DOCS = 50;
     private static final int MAX_TRASH = 20;
     private static final String FIRST_DOC = "메모";
-    private static final String[] FIELDS = {"text", "check", "on", "off"};
+    private static final String[] FIELDS = {"text", "check", "on", "off", "due", "autoDelete"};
 
     /** What open() found: the state, and the key to keep the raw text under when it was replaced. */
     static final class Opened {
@@ -169,6 +171,29 @@ final class State {
         return f;
     }
 
+    static JSONObject fields(String text, boolean check, String on, String off, String due, boolean autoDelete) throws JSONException {
+        JSONObject f = fields(text, check, on, off);
+        if (due != null) {
+            f.put("due", due);
+            if (autoDelete) f.put("autoDelete", true);
+        }
+        return f;
+    }
+
+    /** Deletes the items whose date has passed, in every document; undo brings them back. */
+    static boolean purgeExpired(JSONObject s, LocalDate today, long now) throws JSONException {
+        boolean changed = false;
+        for (int k = 0; k < docs(s).length(); k++) {
+            JSONObject d = docs(s).getJSONObject(k);
+            for (int i = items(d).length() - 1; i >= 0; i--) {
+                if (DDay.expired(items(d).getJSONObject(i), today)) {
+                    changed |= apply(s, d.optLong("id"), "remove", items(d).getJSONObject(i).optLong("id"), now);
+                }
+            }
+        }
+        return changed;
+    }
+
     /** Adds an item at the end. Returns false when the list is full. */
     static boolean add(JSONObject s, long docId, JSONObject fields, long now) throws JSONException {
         JSONObject d = doc(s, docId);
@@ -249,6 +274,7 @@ final class State {
         JSONObject t = trash.getJSONObject(trash.length() - 1);
         trash.remove(trash.length() - 1);
         JSONObject old = stamp(t.getJSONObject("item"), now);
+        if (DDay.expired(old, DDay.dateOf(now))) old.remove("autoDelete");
         int at = indexOf(items(d), old.optLong("id"));
         if (t.optBoolean("replace")) {
             if (at >= 0) items(d).put(at, old);

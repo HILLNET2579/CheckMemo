@@ -1,5 +1,6 @@
 package com.checkmemo.widget;
 
+import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -13,10 +14,14 @@ import android.widget.RemoteViews;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
+
 /** The home screen widget. Taps on buttons and rows come back here as broadcasts. */
 public class MemoWidget extends AppWidgetProvider {
 
     static final String ACTION_OP = "com.checkmemo.widget.OP";
+    private static final String ACTION_NEW_DAY = "com.checkmemo.widget.NEW_DAY";
     static final String EXTRA_OP = "op";
     static final String EXTRA_ID = "id";
     static final String EXTRA_DOC = "doc";
@@ -50,13 +55,29 @@ public class MemoWidget extends AppWidgetProvider {
             updateAll(ctx);
             return;
         }
+        String action = intent.getAction();
+        if (ACTION_NEW_DAY.equals(action) || Intent.ACTION_TIME_CHANGED.equals(action) || Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
+            updateAll(ctx);
+            return;
+        }
         super.onReceive(ctx, intent);
     }
 
     static void updateAll(Context ctx) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+        Store.edit(ctx, s -> State.purgeExpired(s, LocalDate.now(), System.currentTimeMillis()));
         JSONObject s = Store.load(ctx);
-        for (int id : mgr.getAppWidgetIds(new ComponentName(ctx, MemoWidget.class))) mgr.updateAppWidget(id, build(ctx, s, id));
+        int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, MemoWidget.class));
+        for (int id : ids) mgr.updateAppWidget(id, build(ctx, s, id));
+        if (ids.length > 0) wakeAtMidnight(ctx);
+    }
+
+    /** The D-day labels change with the date. Not an exact alarm: it may come a little late while the phone sleeps. */
+    private static void wakeAtMidnight(Context ctx) {
+        PendingIntent wake = PendingIntent.getBroadcast(ctx, 0, new Intent(ctx, MemoWidget.class).setAction(ACTION_NEW_DAY),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        long midnight = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
+        ctx.getSystemService(AlarmManager.class).setAndAllowWhileIdle(AlarmManager.RTC, midnight + 1000, wake);
     }
 
     /** An intent of one widget. The data makes it differ from the same button of another widget. */
@@ -150,6 +171,11 @@ public class MemoWidget extends AppWidgetProvider {
         RemoteViews r = new RemoteViews(ctx.getPackageName(), R.layout.item);
         String text = it.optString("text");
         r.setTextViewText(R.id.text, text);
+        LocalDate due = DDay.due(it), today = LocalDate.now();
+        String dday = due == null ? "" : DDay.label(due, today);
+        r.setViewVisibility(R.id.dday, due == null ? View.GONE : View.VISIBLE);
+        r.setTextViewText(R.id.dday, dday);
+        r.setColor(R.id.dday, "setTextColor", today.equals(due) ? Th.INK[t] : Th.SOFT[t]);
         if (!State.isCheck(it)) {
             r.setViewVisibility(R.id.mark, View.GONE);
             r.setColor(R.id.text, "setTextColor", Th.INK[t]);
@@ -173,7 +199,7 @@ public class MemoWidget extends AppWidgetProvider {
         }
         r.setColor(R.id.text, "setTextColor", on ? Th.SOFT[t] : Th.INK[t]);
         String state = word != null ? word : (on ? "체크됨" : "체크 안 됨");
-        r.setContentDescription(R.id.row, text + ", " + state);
+        r.setContentDescription(R.id.row, text + ", " + state + (due == null ? "" : ", " + dday));
         r.setOnClickFillInIntent(R.id.row, fill("toggle", it.optLong("id")));
         return r;
     }

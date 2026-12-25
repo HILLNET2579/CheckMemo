@@ -1,5 +1,6 @@
 package com.checkmemo.widget;
 
+import android.app.DatePickerDialog;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -13,6 +14,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONObject;
+
+import java.time.LocalDate;
 
 /**
  * The input window of +, and of a row tap in edit mode.
@@ -31,6 +34,9 @@ public class AddActivity extends MemoActivity {
     private long editId = -1, docId;
 
     private TextView segMemo, segCheck, styleBox, styleYesNo, styleCustom, contentError;
+    private LocalDate due;
+    private boolean autoDelete;
+    private TextView dueChoice, dueClear, autoChoice;
     private EditText content, onField, offField;
     private View checkSection, customSection;
 
@@ -127,6 +133,24 @@ public class AddActivity extends MemoActivity {
         customSection = custom;
         panel.addView(check, match());
 
+        // target date
+        if (item != null) {
+            due = DDay.due(item);
+            autoDelete = item.optBoolean("autoDelete");
+        }
+        panel.addView(label("D-day"), margins(0, 14, 0, 6));
+        LinearLayout day = new LinearLayout(this);
+        dueChoice = choice("", 13);
+        dueClear = choice("날짜 지우기", 13);
+        dueChoice.setOnClickListener(x -> pickDate());
+        dueClear.setOnClickListener(x -> { due = null; refresh(); });
+        day.addView(dueChoice, weight());
+        day.addView(dueClear, weightGap());
+        panel.addView(day, match());
+        autoChoice = choice("", 13);
+        autoChoice.setOnClickListener(x -> { autoDelete = !autoDelete; refresh(); });
+        panel.addView(autoChoice, margins(0, 8, 0, 0));
+
         // cancel | add
         LinearLayout buttons = new LinearLayout(this);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
@@ -152,8 +176,23 @@ public class AddActivity extends MemoActivity {
         paintChoice(styleBox, style == STYLE_BOX, false);
         paintChoice(styleYesNo, style == STYLE_YESNO, false);
         paintChoice(styleCustom, style == STYLE_CUSTOM, false);
+        dueChoice.setText(due == null ? "날짜 선택" : due + " (" + DDay.label(due, LocalDate.now()) + ")");
+        paintChoice(dueChoice, due != null, false);
+        paintChoice(dueClear, false, false);
+        dueClear.setVisibility(due == null ? View.GONE : View.VISIBLE);
+        autoChoice.setText(autoDelete ? "✓ 목표일 다음 날 자동 삭제" : "목표일 다음 날 자동 삭제");
+        paintChoice(autoChoice, autoDelete, false);
+        autoChoice.setVisibility(due == null ? View.GONE : View.VISIBLE);
         checkSection.setVisibility(kind == KIND_CHECK ? View.VISIBLE : View.GONE);
         customSection.setVisibility(kind == KIND_CHECK && style == STYLE_CUSTOM ? View.VISIBLE : View.GONE);
+    }
+
+    private void pickDate() {
+        LocalDate from = due == null ? LocalDate.now() : due;
+        new DatePickerDialog(this, (v, y, m, d) -> {
+            due = LocalDate.of(y, m + 1, d);
+            refresh();
+        }, from.getYear(), from.getMonthValue() - 1, from.getDayOfMonth()).show();
     }
 
     private void save() {
@@ -163,6 +202,11 @@ public class AddActivity extends MemoActivity {
             content.requestFocus();
             return;
         }
+        if (due != null && autoDelete && due.isBefore(LocalDate.now())) {
+            Toast.makeText(this, "이미 지난 날짜에는 자동 삭제를 쓸 수 없어요", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String date = due == null ? null : due.toString();
         boolean check = kind == KIND_CHECK;
         String on = null, off = null;
         if (check && style == STYLE_YESNO) {
@@ -175,9 +219,9 @@ public class AddActivity extends MemoActivity {
         String onWord = on, offWord = off;
         long now = System.currentTimeMillis();
         if (editId >= 0) {
-            Store.edit(this, s -> State.update(s, docId, editId, State.fields(text, check, onWord, offWord), now));
+            Store.edit(this, s -> State.update(s, docId, editId, State.fields(text, check, onWord, offWord, date, autoDelete), now));
         } else if (!Store.edit(this, s -> State.add(s, State.docOrFirst(s, docId).optLong("id"),
-                State.fields(text, check, onWord, offWord), now))) {
+                State.fields(text, check, onWord, offWord, date, autoDelete), now))) {
             Toast.makeText(this, "메모가 가득 찼어요", Toast.LENGTH_SHORT).show();
             return;
         }
