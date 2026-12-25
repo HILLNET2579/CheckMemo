@@ -12,16 +12,11 @@
     <TextView
         android:id="@+id/dday_left"
         android:layout_width="wrap_content"
-        android:layout_height="26dp"
-        android:layout_marginEnd="10dp"
-        android:background="@drawable/tag_off_t0"
-        android:gravity="center"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
         android:maxLines="1"
-        android:minWidth="44dp"
-        android:paddingStart="7dp"
-        android:paddingEnd="7dp"
-        android:textColor="@color/t0_ink"
-        android:textSize="12sp"
+        android:textColor="@color/t0_soft"
+        android:textSize="15sp"
         android:textStyle="bold"
         android:visibility="gone" />
 

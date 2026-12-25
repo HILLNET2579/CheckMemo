@@ -1,16 +1,27 @@
 package com.checkmemo.widget;
 
+import android.app.AlertDialog;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsetsController;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupWindow;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.function.Consumer;
 
 /** A full screen of the app: a bar, a list that scrolls, and a button at the bottom. It redraws when the data changes. */
 abstract class ScreenActivity extends MemoActivity {
@@ -40,7 +51,7 @@ abstract class ScreenActivity extends MemoActivity {
         super.onPause();
     }
 
-    private void redraw() {
+    void redraw() {
         loadColors();
         show();
     }
@@ -71,22 +82,74 @@ abstract class ScreenActivity extends MemoActivity {
         if (c != null) c.setSystemBarsAppearance(Palette.contrast(ground, 0xFF000000) > Palette.contrast(ground, 0xFFFFFFFF) ? dark : 0, dark);
     }
 
+    void askName(String title, String name, String ok, Consumer<String> then) {
+        EditText field = field("문서 이름", DocPickActivity.NAME_MAX);
+        field.setText(name);
+        field.setSelection(field.getText().length());
+        FrameLayout pad = new FrameLayout(this);
+        pad.setPadding(dp(20), dp(12), dp(20), 0);
+        pad.addView(field);
+        new AlertDialog.Builder(this).setTitle(title).setView(pad).setNegativeButton("취소", null)
+                .setPositiveButton(ok, (x, w) -> {
+                    String to = field.getText().toString();
+                    if (to.trim().isEmpty()) toast("이름을 입력하세요");
+                    else then.accept(to);
+                }).show();
+        field.requestFocus();
+    }
+
+    void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
+
+    /** A small rounded menu that opens from the upper right corner of its button. */
+    void popup(View anchor, String[] names, Runnable[] actions) {
+        LinearLayout p = column();
+        p.setPadding(0, dp(8), 0, dp(8));
+        p.setBackground(round(ground, dp(24), dp(1), box));
+        p.setClipToOutline(true);
+        PopupWindow w = new PopupWindow(p, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        for (int i = 0; i < names.length; i++) {
+            Runnable action = actions[i];
+            TextView t = text(names[i], 16, ink, false);
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            t.setMinWidth(dp(176));
+            t.setMinHeight(dp(50));
+            t.setPadding(dp(24), 0, dp(24), 0);
+            t.setBackground(new RippleDrawable(ColorStateList.valueOf(track), null, new ColorDrawable(0xFFFFFFFF)));
+            t.setOnClickListener(v -> {
+                w.dismiss();
+                action.run();
+            });
+            p.addView(t, match());
+        }
+        w.setElevation(dp(10));
+        w.setOverlapAnchor(true);
+        w.setAnimationStyle(R.style.MemoPopup);
+        p.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        w.showAsDropDown(anchor, anchor.getWidth() - p.getMeasuredWidth(), 0, Gravity.TOP | Gravity.START);
+    }
+
     LinearLayout column() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         return c;
     }
 
-    LinearLayout bar(View start, String title, View end) {
+    LinearLayout bar(View start, View title, View end) {
         LinearLayout b = new LinearLayout(this);
         b.setGravity(Gravity.CENTER_VERTICAL);
         if (start != null) b.addView(start);
-        TextView t = text(title, 22, ink, true);
-        t.setMaxLines(1);
-        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        b.addView(t, weight());
+        b.addView(title, weight());
         b.addView(end);
         return b;
+    }
+
+    TextView title(String s) {
+        TextView t = text(s, 22, ink, true);
+        t.setMaxLines(1);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        return t;
     }
 
     ImageView icon(int drawable, String description) {

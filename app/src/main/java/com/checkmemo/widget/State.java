@@ -259,6 +259,29 @@ final class State {
         return true;
     }
 
+    /** Changes only the words. Empty or unchanged words do nothing. */
+    static boolean reword(JSONObject s, long docId, long id, String text, long now) throws JSONException {
+        JSONObject d = doc(s, docId);
+        JSONObject it = d == null ? null : find(d, id);
+        String to = text.trim();
+        if (it == null || to.isEmpty() || to.equals(it.optString("text"))) return false;
+        pushTrash(d, it, indexOf(items(d), id), true);
+        stamp(it.put("text", to), now);
+        return true;
+    }
+
+    /** Moves an item to a place in the list, counted from 0. */
+    static boolean moveTo(JSONObject s, long docId, long id, int to, long now) throws JSONException {
+        JSONObject d = doc(s, docId);
+        int from = d == null ? -1 : indexOf(items(d), id);
+        if (from < 0 || to == from || to < 0 || to >= items(d).length()) return false;
+        JSONObject it = items(d).getJSONObject(from);
+        items(d).remove(from);
+        insert(d, it, to);
+        touch(d, "ord", now);
+        return true;
+    }
+
     private static void pushTrash(JSONObject doc, JSONObject item, int index, boolean replace) throws JSONException {
         JSONArray trash = doc.getJSONArray("trash");
         JSONObject t = new JSONObject().put("item", new JSONObject(item.toString())).put("index", index).put("replace", replace);

@@ -1,8 +1,13 @@
 package com.checkmemo.widget;
 
 import android.content.Intent;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -12,10 +17,26 @@ import org.json.JSONObject;
 
 import java.time.LocalDate;
 
-/** One document in the app: add, tick, change, move and delete its items. */
+/**
+ * One document in the app. A tap on the words changes them in place, the pencil opens the input window,
+ * and holding a row moves it. The name at the top can be changed too.
+ */
 public class DocActivity extends ScreenActivity {
 
-    private long docId;
+    private long docId, typingId = -1;
+    private EditText typing;
+
+    @Override
+    void redraw() {
+        // Data that changes meanwhile, such as by a sync, does not take away what is being typed
+        if (typing == null) super.redraw();
+    }
+
+    @Override
+    protected void onPause() {
+        stopTyping();
+        super.onPause();
+    }
 
     @Override
     void show() {
@@ -25,35 +46,79 @@ public class DocActivity extends ScreenActivity {
             finish();
             return;
         }
-        View back = icon(R.drawable.ic_back, "뒤로");
-        back.setOnClickListener(v -> finish());
         ImageView undo = icon(R.drawable.ic_undo, getString(R.string.undo));
         boolean canUndo = doc.optJSONArray("trash").length() > 0;
         undo.setEnabled(canUndo);
         undo.setImageAlpha(canUndo ? 255 : 70);
         undo.setOnClickListener(v -> run("undo", 0));
+        View back = icon(R.drawable.ic_back, "뒤로");
+        back.setOnClickListener(v -> finish());
 
-        LinearLayout list = column();
         JSONArray items = State.items(doc);
-        for (int i = 0; i < items.length(); i++) list.addView(row(items.optJSONObject(i), i, items.length()), margins(0, 8, 0, 0));
+        RowList rows = new RowList(this, new RowList.Listener() {
+            public void change(int i) { input(items.optJSONObject(i).optLong("id")); }
+            public void delete(int i) { run("remove", items.optJSONObject(i).optLong("id")); }
+            public void move(int from, int to) {
+                stopTyping();
+                long id = items.optJSONObject(from).optLong("id");
+                if (Store.edit(DocActivity.this, s -> State.moveTo(s, docId, id, to, System.currentTimeMillis()))) MemoWidget.updateAll(DocActivity.this);
+            }
+        });
+        rows.sortable = rows.slidesOut = true;
+        for (int i = 0; i < items.length(); i++) addRow(rows, items.optJSONObject(i));
+        LinearLayout list = rows;
         if (items.length() == 0) {
             TextView empty = text(getString(R.string.empty), 15, soft, false);
             empty.setGravity(Gravity.CENTER);
+            list = column();
             list.addView(empty, margins(0, 48, 0, 0));
         }
-        setScreen(bar(back, doc.optString("name"), undo), list, bigButton("항목 추가", v -> input(-1)));
+        setScreen(bar(back, name(doc.optString("name")), undo), list, bigButton("항목 추가", v -> input(-1)));
+        if (typing != null) {
+            typing.requestFocus();
+            typing.setSelection(typing.getText().length());
+            typing.post(() -> {
+                WindowInsetsController c = getWindow().getInsetsController();
+                if (c != null) c.show(WindowInsets.Type.ime());
+            });
+        }
     }
 
-    private LinearLayout row(JSONObject it, int index, int count) {
+    private View name(String name) {
+        LinearLayout n = new LinearLayout(this);
+        n.setGravity(Gravity.CENTER_VERTICAL);
+        n.setMinimumHeight(dp(48));
+        n.setContentDescription(name + ", 이름 변경");
+        ImageView pencil = new ImageView(this);
+        pencil.setImageResource(R.drawable.ic_edit);
+        pencil.setColorFilter(soft);
+        pencil.setImageAlpha(140);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(16), dp(16));
+        p.setMarginEnd(dp(8));
+        n.addView(pencil, p);
+        n.addView(title(name), wrap());
+        n.setOnClickListener(v -> {
+            stopTyping();
+            askName("이름 변경", name, "저장", to -> {
+                if (Store.edit(this, s -> State.renameDoc(s, docId, to, System.currentTimeMillis()))) MemoWidget.updateAll(this);
+            });
+        });
+        return n;
+    }
+
+    private void addRow(RowList rows, JSONObject it) {
         long id = it.optLong("id");
         String words = it.optString("text");
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(14), dp(4), dp(2), dp(4));
+        row.setPadding(dp(2), dp(4), dp(4), dp(4));
         row.setBackground(round(box, dp(12), 0, 0));
+        ImageView handle = control(R.drawable.ic_menu, "순서 바꾸기, " + words);
+        handle.setColorFilter(soft);
+        row.addView(handle);
 
-        LocalDate due = DDay.due(it);
-        TextView day = due == null ? null : tag(DDay.label(due, LocalDate.now()), LocalDate.now().equals(due));
+        LocalDate due = DDay.due(it), today = LocalDate.now();
+        String day = due == null ? null : DDay.label(due, today);
         boolean check = State.isCheck(it), on = it.optBoolean("check");
         if (check) {
             String word = State.word(it, on);
@@ -64,20 +129,72 @@ public class DocActivity extends ScreenActivity {
             mark.setOnClickListener(v -> run("toggle", id));
             row.addView(mark, end(10));
         } else if (day != null) {
-            row.addView(day, end(10));
+            row.addView(text(day, 15, soft, true), end(8));
         }
-        TextView text = text(words, 15, on ? soft : ink, false);
-        text.setMinHeight(dp(44));
-        text.setGravity(Gravity.CENTER_VERTICAL);
-        text.setOnClickListener(v -> input(id));
-        row.addView(text, weight());
-        if (check && day != null) row.addView(day, end(2));
+        if (id == typingId) {
+            typing = typingField(words);
+            row.addView(typing, weight());
+        } else {
+            TextView text = text(words, 15, on ? soft : ink, false);
+            text.setMinHeight(dp(44));
+            text.setGravity(Gravity.CENTER_VERTICAL);
+            text.setOnClickListener(v -> type(id));
+            row.addView(text, weight());
+        }
+        if (check && day != null) row.addView(tag(day, today.equals(due)), end(2));
 
-        row.addView(control(R.drawable.ic_up, "위로, " + words, "up", id, index > 0));
-        row.addView(control(R.drawable.ic_down, "아래로, " + words, "down", id, index < count - 1));
-        row.addView(control(R.drawable.ic_close, "삭제, " + words, "remove", id, true));
-        return row;
+        ImageView pencil = control(R.drawable.ic_edit, "수정, " + words), delete = control(R.drawable.ic_close, "삭제, " + words);
+        pencil.setOnClickListener(v -> input(id));
+        delete.setOnClickListener(v -> run("remove", id));
+        row.addView(pencil);
+        row.addView(delete);
+        rows.addRow(row, handle);
     }
+
+    // ---- typing in a row ----
+
+    private EditText typingField(String words) {
+        EditText e = new EditText(this);
+        e.setText(words);
+        e.setTextSize(15);
+        e.setTextColor(ink);
+        e.setBackground(null);
+        e.setPadding(0, 0, 0, 0);
+        e.setMinHeight(dp(44));
+        e.setGravity(Gravity.CENTER_VERTICAL);
+        // Long words wrap, and the enter key still means done
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        e.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        e.setHorizontallyScrolling(false);
+        e.setMaxLines(6);
+        e.setOnEditorActionListener((v, action, event) -> {
+            stopTyping();
+            return true;
+        });
+        return e;
+    }
+
+    private void type(long id) {
+        stopTyping();
+        typingId = id;
+        super.redraw();
+    }
+
+    /** Saves what was typed. Empty words leave the item as it was. */
+    private void stopTyping() {
+        if (typing == null) return;
+        String words = typing.getText().toString();
+        long id = typingId;
+        typing.clearFocus();
+        typing = null;
+        typingId = -1;
+        WindowInsetsController c = getWindow().getInsetsController();
+        if (c != null) c.hide(WindowInsets.Type.ime());
+        if (Store.edit(this, s -> State.reword(s, docId, id, words, System.currentTimeMillis()))) MemoWidget.updateAll(this);
+        super.redraw();
+    }
+
+    // ---- small views and actions ----
 
     private TextView tag(String s, boolean strong) {
         TextView t = text(s, 12, strong ? onAccent : ink, true);
@@ -94,21 +211,20 @@ public class DocActivity extends ScreenActivity {
         return p;
     }
 
-    private View control(int drawable, String description, String op, long id, boolean enabled) {
+    private ImageView control(int drawable, String description) {
         ImageView v = icon(drawable, description);
-        v.setPadding(dp(9), dp(13), dp(9), dp(13));
-        v.setLayoutParams(new LinearLayout.LayoutParams(dp(36), dp(44)));
-        v.setImageAlpha(enabled ? 255 : 70);
-        v.setEnabled(enabled);
-        v.setOnClickListener(x -> run(op, id));
+        v.setPadding(dp(10), dp(12), dp(10), dp(12));
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(44)));
         return v;
     }
 
     private void run(String op, long id) {
+        stopTyping();
         if (Store.edit(this, s -> State.apply(s, docId, op, id, System.currentTimeMillis()))) MemoWidget.updateAll(this);
     }
 
     private void input(long id) {
+        stopTyping();
         startActivity(new Intent(this, AddActivity.class).putExtra(MemoWidget.EXTRA_DOC, docId).putExtra(AddActivity.EXTRA_EDIT_ID, id));
     }
 }

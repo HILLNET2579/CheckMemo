@@ -167,18 +167,18 @@ public class MemoWidget extends AppWidgetProvider {
         r.setTextViewText(R.id.text, text);
         LocalDate due = DDay.due(it), today = LocalDate.now();
         String dday = due == null ? "" : DDay.label(due, today);
-        // in a box: on the right of a check item, on the left of a plain memo
-        int show = State.isCheck(it) ? R.id.dday_right : R.id.dday_left;
-        r.setViewVisibility(R.id.dday_left, View.GONE);
-        r.setViewVisibility(R.id.dday_right, View.GONE);
-        if (due != null) {
-            boolean now = today.equals(due);
-            r.setViewVisibility(show, View.VISIBLE);
-            r.setTextViewText(show, dday);
-            t.background(r, show, now ? Th.TAG_ON : Th.TAG_OFF, now ? Th.ACCENT : Th.TRACK);
-            t.color(r, show, "setTextColor", now ? Th.ON_ACCENT : Th.INK);
-        }
-        if (!State.isCheck(it)) {
+        // a plain memo has it before the words, and a check item in a box at the end
+        boolean check = State.isCheck(it), now = today.equals(due);
+        r.setViewVisibility(R.id.dday_left, due != null && !check ? View.VISIBLE : View.GONE);
+        r.setTextViewText(R.id.dday_left, dday);
+        t.color(r, R.id.dday_left, "setTextColor", Th.SOFT);
+        r.setViewVisibility(R.id.dday_right, due != null && check ? View.VISIBLE : View.GONE);
+        r.setTextViewText(R.id.dday_right, dday);
+        t.background(r, R.id.dday_right, now ? Th.TAG_ON : Th.TAG_OFF, now ? Th.ACCENT : Th.TRACK);
+        t.color(r, R.id.dday_right, "setTextColor", now ? Th.ON_ACCENT : Th.INK);
+        // only a check item answers to a tap
+        r.setInt(R.id.row, "setBackgroundResource", check ? R.drawable.row_press : 0);
+        if (!check) {
             r.setViewVisibility(R.id.mark, View.GONE);
             t.color(r, R.id.text, "setTextColor", Th.INK);
             return r;

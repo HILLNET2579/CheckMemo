@@ -138,6 +138,48 @@ public class StateTest {
         assertFalse(State.add(s, first(s), State.fields("x", false, null, null), 1));
     }
 
+    @Test
+    public void moveToPutsTheItemAtAnyPlace() throws Exception {
+        JSONObject s = v1();
+        long d = first(s);
+        assertTrue(State.moveTo(s, d, 1, 2, 700));
+        assertEquals("bca", texts(State.doc(s, d)));
+        assertEquals(700, State.doc(s, d).getLong("ord"));
+        assertTrue(State.moveTo(s, d, 1, 0, 701));
+        assertEquals("abc", texts(State.doc(s, d)));
+        assertFalse(State.moveTo(s, d, 1, 0, 702));
+        assertFalse(State.moveTo(s, d, 1, 3, 702));
+        assertFalse(State.moveTo(s, d, 99, 0, 702));
+        assertEquals("abc", texts(State.doc(s, d)));
+    }
+
+    @Test
+    public void rewordChangesOnlyTheWords() throws Exception {
+        JSONObject s = v1();
+        long d = first(s);
+        State.update(s, d, 3, State.fields("c", true, "있음", "없음", "2026-12-31", true), 200);
+        assertTrue(State.reword(s, d, 3, " new ", 300));
+        JSONObject it = State.find(State.doc(s, d), 3);
+        assertEquals("new", it.getString("text"));
+        assertEquals("있음", it.getString("on"));
+        assertEquals("2026-12-31", it.getString("due"));
+        assertTrue(it.getBoolean("autoDelete"));
+        assertEquals(300, it.getLong("mod"));
+        State.apply(s, d, "undo", 0, 400);
+        assertEquals("c", State.find(State.doc(s, d), 3).getString("text"));
+    }
+
+    @Test
+    public void rewordIgnoresEmptyAndSameWords() throws Exception {
+        JSONObject s = v1();
+        long d = first(s);
+        int trash = State.doc(s, d).getJSONArray("trash").length();
+        assertFalse(State.reword(s, d, 1, "  ", 300));
+        assertFalse(State.reword(s, d, 1, "a", 300));
+        assertFalse(State.reword(s, d, 99, "x", 300));
+        assertEquals(trash, State.doc(s, d).getJSONArray("trash").length());
+    }
+
     // ---- documents ----
 
     @Test
