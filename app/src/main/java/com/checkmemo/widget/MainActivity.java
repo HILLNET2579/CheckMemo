@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.graphics.drawable.Drawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -38,11 +39,21 @@ public class MainActivity extends ScreenActivity {
         for (int i = 0; i < docs.length(); i++) rows.addRow(docRow(docs.optJSONObject(i), canDelete), null);
         LinearLayout list = column();
         list.addView(rows, match());
-        TextView create = button("＋ 새 문서", ink);
-        create.setMinHeight(dp(52));
-        create.setBackground(round(ground, dp(12), dp(1), track));
+        // The last row of the list, after the same line as between the documents
+        View line = new View(this);
+        line.setBackgroundColor(track);
+        list.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
+        TextView create = press(text("새 문서", 17, ink, false), 0);
+        create.setGravity(Gravity.CENTER_VERTICAL);
+        create.setMinHeight(dp(60));
+        create.setPadding(dp(4), 0, dp(4), 0);
+        Drawable plus = getDrawable(R.drawable.ic_add).mutate();
+        plus.setTint(ink);
+        plus.setBounds(0, 0, dp(22), dp(22));
+        create.setCompoundDrawablesRelative(plus, null, null, null);
+        create.setCompoundDrawablePadding(dp(8));
         create.setOnClickListener(v -> askName("새 문서", "", "만들기", this::create));
-        list.addView(create, margins(0, 8, 0, 0));
+        list.addView(create, match());
 
         TextView title = title("문서");
         title.setTextSize(30);
