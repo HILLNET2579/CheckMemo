@@ -15,7 +15,7 @@
         android:background="@drawable/ctl_t0"
         android:contentDescription="@string/delete"
         android:padding="7dp"
-        android:src="@drawable/ic_close"
+        android:src="@drawable/ic_trash"
         android:tint="@color/t0_ink" />
 
     <LinearLayout

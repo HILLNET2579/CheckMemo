@@ -23,7 +23,7 @@ import android.widget.Toast;
 
 import java.util.function.Consumer;
 
-/** A full screen of the app: a bar, a list that scrolls, and a button at the bottom. It redraws when the data changes. */
+/** A full screen of the app: a bar, a list that scrolls, and maybe a button at the bottom. It redraws when the data changes. */
 abstract class ScreenActivity extends MemoActivity {
 
     private ScrollView scroll;
@@ -67,7 +67,7 @@ abstract class ScreenActivity extends MemoActivity {
         scroll = new ScrollView(this);
         scroll.addView(list, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         in.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        in.addView(bottom, margins(0, 12, 0, 0));
+        if (bottom != null) in.addView(bottom, margins(0, 12, 0, 0));
 
         LinearLayout root = column();
         root.setFitsSystemWindows(true);
@@ -141,7 +141,7 @@ abstract class ScreenActivity extends MemoActivity {
         b.setGravity(Gravity.CENTER_VERTICAL);
         if (start != null) b.addView(start);
         b.addView(title, weight());
-        b.addView(end);
+        if (end != null) b.addView(end);
         return b;
     }
 

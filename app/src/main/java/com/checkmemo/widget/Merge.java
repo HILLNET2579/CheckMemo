@@ -138,7 +138,7 @@ final class Merge {
         return d.optLong("mod") == 0 && State.items(d).length() == 0;
     }
 
-    private static long lastChange(JSONObject d) throws JSONException {
+    static long lastChange(JSONObject d) throws JSONException {
         if (d == null) return -1;
         long last = d.optLong("mod");
         for (JSONObject it : list(State.items(d))) last = Math.max(last, it.optLong("mod"));
@@ -151,7 +151,7 @@ final class Merge {
         return m;
     }
 
-    private static List<JSONObject> list(JSONArray a) throws JSONException {
+    static List<JSONObject> list(JSONArray a) throws JSONException {
         List<JSONObject> l = new ArrayList<>();
         for (int i = 0; i < a.length(); i++) l.add(a.getJSONObject(i));
         return l;

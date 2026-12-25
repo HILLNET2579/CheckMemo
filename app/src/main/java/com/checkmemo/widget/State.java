@@ -104,12 +104,12 @@ final class State {
         return s.getJSONArray("gone");
     }
 
-    private static void bury(JSONObject s, String uid, long mod) throws JSONException {
+    static void bury(JSONObject s, String uid, long mod) throws JSONException {
         gone(s).put(new JSONObject().put("uid", uid).put("mod", mod));
     }
 
     /** Forgets a deletion. Returns its time, or 0. */
-    private static long unbury(JSONObject s, String uid) throws JSONException {
+    static long unbury(JSONObject s, String uid) throws JSONException {
         long mod = 0;
         for (int i = gone(s).length() - 1; i >= 0; i--) {
             JSONObject g = gone(s).getJSONObject(i);

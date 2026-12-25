@@ -13,7 +13,7 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** The app's first screen: the documents. Theme and sync are in the menu, and the widget button is at the bottom. */
+/** The app's first screen: the documents. Everything else is in the menu, and the widget button is at the bottom. */
 public class MainActivity extends ScreenActivity {
 
     @Override
@@ -25,7 +25,7 @@ public class MainActivity extends ScreenActivity {
     @Override
     void show() {
         View menu = icon(R.drawable.ic_menu, "메뉴");
-        menu.setOnClickListener(this::openMenu);
+        menu.setOnClickListener(v -> startActivity(new Intent(this, MenuActivity.class)));
 
         JSONArray docs = State.docs(Store.load(this));
         boolean canDelete = docs.length() > 1;
@@ -45,14 +45,6 @@ public class MainActivity extends ScreenActivity {
         list.addView(create, margins(0, 8, 0, 0));
 
         setScreen(bar(null, title("문서"), menu), list, bigButton("홈 화면에 위젯 추가", v -> pin()));
-    }
-
-    private void openMenu(View anchor) {
-        popup(anchor, new String[]{"테마 설정", "드라이브 동기화"}, new Runnable[]{() -> open(ThemeActivity.class), () -> open(SyncActivity.class)});
-    }
-
-    private void open(Class<?> screen) {
-        startActivity(new Intent(this, screen));
     }
 
     private LinearLayout docRow(JSONObject d, boolean canDelete) {

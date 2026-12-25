@@ -5,7 +5,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
-import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
@@ -14,27 +14,32 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
 /**
- * A list of rows, inside a ScrollView, with gestures: swipe a row left to delete it or right to change it,
- * and, when it can be sorted, hold a row (or pull its handle) to move it.
+ * A list of rows, inside a ScrollView, with gestures: swipe a row to delete or change it, as set in the menu,
+ * and, when it can be sorted, hold a row, push it down or pull its handle to move it.
  */
 @SuppressLint("ViewConstructor")
 final class RowList extends LinearLayout {
 
     interface Listener {
-        /** The row was swiped to the right. */
+        /** The row was swiped to change it. */
         void change(int index);
 
-        /** The row was swiped to the left. */
+        /** The row was swiped to delete it. */
         void delete(int index);
 
         /** The row was dropped at another place. */
         void move(int from, int to);
     }
 
+    /** A press of this length before a push down means moving the row, and not scrolling the list. */
+    private static final int PRESS_MS = 150;
+
     private final Listener listener;
     private final MemoActivity ui;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final int slop, gap;
+    private final int slop, gap, leftAction, rightAction, holdMs;
+    private final float distance;
+    private final Drawable trash, pencil;
     private final Runnable hold = this::startDrag, autoScroll = this::autoScroll;
 
     /** Whether rows can be moved, and deleted by a swipe; whether a deleted row slides out at once. */
@@ -51,11 +56,15 @@ final class RowList extends LinearLayout {
         this.listener = listener;
         slop = ViewConfiguration.get(ui).getScaledTouchSlop();
         gap = ui.dp(8);
+        leftAction = Store.swipe(ui, true);
+        rightAction = Store.swipe(ui, false);
+        distance = Store.swipeDistance(ui) / 100f;
+        holdMs = Store.holdMs(ui);
+        trash = ui.getDrawable(R.drawable.ic_trash).mutate();
+        pencil = ui.getDrawable(R.drawable.ic_edit).mutate();
         setOrientation(VERTICAL);
         setWillNotDraw(false);
         setClipChildren(false);
-        paint.setTextSize(ui.dp(14));
-        paint.setTypeface(Typeface.DEFAULT_BOLD);
     }
 
     void addRow(View v, View handle) {
@@ -110,7 +119,11 @@ final class RowList extends LinearLayout {
                     startDrag();
                     return true;
                 }
-                if (sortable) postDelayed(hold, ViewConfiguration.getLongPressTimeout());
+                if (sortable) {
+                    postDelayed(hold, holdMs);
+                    // The list decides first what a move means; it gives the touch back for scrolling
+                    keepTouch(true);
+                }
                 return false;
             case MotionEvent.ACTION_MOVE:
                 if (row == null) return false;
@@ -119,12 +132,18 @@ final class RowList extends LinearLayout {
                     removeCallbacks(hold);
                     if (Math.abs(dx) > Math.abs(dy) * 1.5f) {
                         swiping = true;
-                        keepTouch();
+                        keepTouch(true);
+                    } else if (sortable && dy > 0 && (e.getEventTime() - e.getDownTime() >= PRESS_MS || scrolled() == 0)) {
+                        startDrag();
+                    } else {
+                        keepTouch(false);
+                        row = null;
+                        return false;
                     }
                 }
                 if (dragging) drag();
                 if (swiping) {
-                    row.setTranslationX(deletable ? dx : Math.max(0, dx));
+                    row.setTranslationX(action(dx) == Store.SWIPE_NONE ? 0 : dx);
                     invalidate();
                 }
                 return dragging || swiping;
@@ -142,8 +161,14 @@ final class RowList extends LinearLayout {
         }
     }
 
-    private void keepTouch() {
-        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+    private void keepTouch(boolean keep) {
+        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(keep);
+    }
+
+    /** What a swipe does, by its direction. */
+    private int action(float x) {
+        int a = x < 0 ? leftAction : rightAction;
+        return a == Store.SWIPE_DELETE && !deletable ? Store.SWIPE_NONE : a;
     }
 
     private void reset() {
@@ -175,13 +200,13 @@ final class RowList extends LinearLayout {
         int index = indexOfChild(v);
         float x = v.getTranslationX();
         swiping = false;
-        if (Math.abs(x) < getWidth() * 0.3f) {
+        if (Math.abs(x) < Math.max(slop, getWidth() * distance)) {
             back(v);
-        } else if (x > 0) {
+        } else if (action(x) == Store.SWIPE_EDIT) {
             back(v);
             listener.change(index);
         } else if (slidesOut) {
-            v.animate().translationX(-getWidth()).setDuration(150).setUpdateListener(a -> invalidate())
+            v.animate().translationX(Math.signum(x) * getWidth()).setDuration(150).setUpdateListener(a -> invalidate())
                     .withEndAction(() -> listener.delete(index));
         } else {
             back(v);
@@ -197,14 +222,15 @@ final class RowList extends LinearLayout {
     @Override
     protected void onDraw(Canvas canvas) {
         if (row == null || row.getTranslationX() == 0) return;
-        boolean delete = row.getTranslationX() < 0;
-        int r = ui.dp(12);
+        boolean left = row.getTranslationX() < 0, delete = action(row.getTranslationX()) == Store.SWIPE_DELETE;
+        int r = ui.dp(12), size = ui.dp(24), side = ui.dp(20);
         paint.setColor(delete ? ui.error : ui.accent);
         canvas.drawRoundRect(row.getLeft(), row.getTop(), row.getRight(), row.getBottom(), r, r, paint);
-        String s = delete ? "삭제" : "수정";
-        paint.setColor(delete ? ui.ground : ui.onAccent);
-        float y = (row.getTop() + row.getBottom() - paint.ascent() - paint.descent()) / 2f;
-        canvas.drawText(s, delete ? row.getRight() - ui.dp(20) - paint.measureText(s) : row.getLeft() + ui.dp(20), y, paint);
+        Drawable icon = delete ? trash : pencil;
+        icon.setTint(delete ? ui.ground : ui.onAccent);
+        int x = left ? row.getRight() - side - size : row.getLeft() + side, y = (row.getTop() + row.getBottom() - size) / 2;
+        icon.setBounds(x, y, x + size, y + size);
+        icon.draw(canvas);
     }
 
     // ---- move ----
@@ -219,7 +245,7 @@ final class RowList extends LinearLayout {
         from = to = indexOfChild(row);
         dragRawY = lastRawY;
         dragScroll = scrolled();
-        keepTouch();
+        keepTouch(true);
         row.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         row.animate().translationZ(ui.dp(8)).setDuration(100);
         postOnAnimation(autoScroll);

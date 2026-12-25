@@ -18,6 +18,10 @@ final class Store {
         boolean on(JSONObject s) throws JSONException;
     }
 
+    interface Remake {
+        JSONObject on(JSONObject s) throws JSONException;
+    }
+
     private static SharedPreferences prefs(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
@@ -45,6 +49,12 @@ final class Store {
         prefs(ctx).edit().putString(KEY, s.toString()).apply();
         SyncWorker.in(ctx, 30);
         return true;
+    }
+
+    /** Puts a whole new state in the place of the old one. */
+    static synchronized void remake(Context ctx, Remake make) throws JSONException {
+        prefs(ctx).edit().putString(KEY, make.on(load(ctx)).toString()).apply();
+        SyncWorker.in(ctx, 30);
     }
 
     /** Takes in the data of the other devices. */
@@ -102,6 +112,33 @@ final class Store {
 
     static void forgetWidget(Context ctx, int widgetId) {
         prefs(ctx).edit().remove("doc_" + widgetId).remove("edit_" + widgetId).apply();
+    }
+
+    // ---- the gestures of the lists in the app ----
+
+    static final int SWIPE_NONE = 0, SWIPE_DELETE = 1, SWIPE_EDIT = 2;
+    static final int HOLD_MS = 500;
+
+    static int swipe(Context ctx, boolean left) {
+        return prefs(ctx).getInt(left ? "swipeLeft" : "swipeRight", left ? SWIPE_DELETE : SWIPE_EDIT);
+    }
+
+    /** How far a row has to be swiped, in percent of its width. */
+    static int swipeDistance(Context ctx) {
+        return prefs(ctx).getInt("swipeDistance", 30);
+    }
+
+    static void setSwipe(Context ctx, int left, int right, int distance) {
+        prefs(ctx).edit().putInt("swipeLeft", left).putInt("swipeRight", right).putInt("swipeDistance", distance).apply();
+    }
+
+    /** How long a row has to be held before it can be moved. */
+    static int holdMs(Context ctx) {
+        return prefs(ctx).getInt("holdMs", HOLD_MS);
+    }
+
+    static void setHoldMs(Context ctx, int ms) {
+        prefs(ctx).edit().putInt("holdMs", ms).apply();
     }
 
     // ---- whether the advanced part of the input window was left open ----

@@ -1,6 +1,7 @@
 package com.checkmemo.widget;
 
 import android.content.Intent;
+import android.graphics.drawable.Drawable;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -85,25 +86,26 @@ public class DocActivity extends ScreenActivity {
     }
 
     private View name(String name) {
-        LinearLayout n = new LinearLayout(this);
+        TextView n = title(name);
+        n.setMinHeight(dp(48));
         n.setGravity(Gravity.CENTER_VERTICAL);
-        n.setMinimumHeight(dp(48));
         n.setContentDescription(name + ", 이름 변경");
-        ImageView pencil = new ImageView(this);
-        pencil.setImageResource(R.drawable.ic_edit);
-        pencil.setColorFilter(soft);
-        pencil.setImageAlpha(140);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(16), dp(16));
-        p.setMarginEnd(dp(8));
-        n.addView(pencil, p);
-        n.addView(title(name), wrap());
+        Drawable pencil = getDrawable(R.drawable.ic_edit).mutate();
+        pencil.setTint(soft);
+        pencil.setAlpha(140);
+        pencil.setBounds(0, 0, dp(16), dp(16));
+        n.setCompoundDrawablesRelative(null, null, pencil, null);
+        n.setCompoundDrawablePadding(dp(8));
         n.setOnClickListener(v -> {
             stopTyping();
             askName("이름 변경", name, "저장", to -> {
                 if (Store.edit(this, s -> State.renameDoc(s, docId, to, System.currentTimeMillis()))) MemoWidget.updateAll(this);
             });
         });
-        return n;
+        // Only as wide as the name, so that the pencil stands next to it
+        LinearLayout side = new LinearLayout(this);
+        side.addView(n, wrap());
+        return side;
     }
 
     private void addRow(RowList rows, JSONObject it) {
@@ -113,7 +115,7 @@ public class DocActivity extends ScreenActivity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(2), dp(4), dp(4), dp(4));
         row.setBackground(round(box, dp(12), 0, 0));
-        ImageView handle = control(R.drawable.ic_menu, "순서 바꾸기, " + words);
+        ImageView handle = control(R.drawable.ic_more, "순서 바꾸기, " + words);
         handle.setColorFilter(soft);
         row.addView(handle);
 
@@ -143,7 +145,7 @@ public class DocActivity extends ScreenActivity {
         }
         if (check && day != null) row.addView(tag(day, today.equals(due)), end(2));
 
-        ImageView pencil = control(R.drawable.ic_edit, "수정, " + words), delete = control(R.drawable.ic_close, "삭제, " + words);
+        ImageView pencil = control(R.drawable.ic_edit, "수정, " + words), delete = control(R.drawable.ic_trash, "삭제, " + words);
         pencil.setOnClickListener(v -> input(id));
         delete.setOnClickListener(v -> run("remove", id));
         row.addView(pencil);
