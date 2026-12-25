@@ -43,7 +43,43 @@ final class Store {
             return false;
         }
         prefs(ctx).edit().putString(KEY, s.toString()).apply();
+        SyncWorker.in(ctx, 30);
         return true;
+    }
+
+    /** Takes in the data of the other devices. */
+    static synchronized void merge(Context ctx, JSONObject remote) throws JSONException {
+        prefs(ctx).edit().putString(KEY, Merge.merge(load(ctx), remote).toString()).apply();
+    }
+
+    // ---- sync: on or off, and how the last one went ----
+
+    static boolean syncOn(Context ctx) {
+        return prefs(ctx).getBoolean("sync", false);
+    }
+
+    static void setSync(Context ctx, boolean on) {
+        prefs(ctx).edit().putBoolean("sync", on).remove("syncError").apply();
+    }
+
+    /** error: null when it went well. */
+    static void synced(Context ctx, String error) {
+        SharedPreferences.Editor e = prefs(ctx).edit().putString("syncError", error);
+        if (error == null) e.putLong("syncAt", System.currentTimeMillis());
+        e.apply();
+    }
+
+    static String syncError(Context ctx) {
+        return prefs(ctx).getString("syncError", null);
+    }
+
+    static long syncAt(Context ctx) {
+        return prefs(ctx).getLong("syncAt", 0);
+    }
+
+    static void watch(Context ctx, SharedPreferences.OnSharedPreferenceChangeListener l, boolean on) {
+        if (on) prefs(ctx).registerOnSharedPreferenceChangeListener(l);
+        else prefs(ctx).unregisterOnSharedPreferenceChangeListener(l);
     }
 
     // ---- each widget: its document, and edit mode ----

@@ -9,7 +9,8 @@ import java.util.UUID;
 
 /**
  * The saved data and every change to it, without Android, so that it can be tested on a PC.
- * State: {v:2, next, theme, docs:[doc]}. Doc: {id, uid, name, mod, items, trash}.
+ * State: {v:2, next, theme, custom, docs:[doc], gone:[{uid, mod}]}. Doc: {id, uid, name, mod, ord, items, trash}.
+ * "gone" remembers what was deleted, for the other devices. "ord" is the time of the last move in the list.
  * An item: {id, uid, mod, text} is a plain memo; with "check" (true/false) it is a check item,
  * and "on"/"off" hold the words shown when checked/unchecked (absent: a box).
  * "due" is its target date, and "autoDelete" deletes it from the next day on.
@@ -21,7 +22,7 @@ final class State {
     static final int MAX_ITEMS = 200;
     static final int MAX_DOCS = 50;
     private static final int MAX_TRASH = 20;
-    private static final String FIRST_DOC = "메모";
+    static final String FIRST_DOC = "메모";
     private static final String[] FIELDS = {"text", "check", "on", "off", "due", "autoDelete"};
 
     /** What open() found: the state, and the key to keep the raw text under when it was replaced. */
@@ -37,7 +38,7 @@ final class State {
 
     static Opened open(String raw, long now) {
         try {
-            if (raw == null) return new Opened(migrate(new JSONObject(), now), null);
+            if (raw == null) return new Opened(fresh(now), null);
             try {
                 JSONObject s = new JSONObject(raw);
                 if (s.optInt("v") < 2) return new Opened(migrate(s, now), "state_v1_backup");
@@ -45,10 +46,17 @@ final class State {
             } catch (JSONException broken) {
                 // falls through to a fresh state
             }
-            return new Opened(migrate(new JSONObject(), now), "state_broken");
+            return new Opened(fresh(now), "state_broken");
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** One empty document. Its mod is 0 until it is used, so that it can give way to the documents of another device. */
+    private static JSONObject fresh(long now) throws JSONException {
+        JSONObject s = migrate(new JSONObject(), now);
+        docs(s).getJSONObject(0).put("mod", 0);
+        return s;
     }
 
     /** Version 1 had one list: {items, trash, next, theme, edit}. It becomes the first document. */
@@ -83,7 +91,33 @@ final class State {
 
     private static JSONObject stamp(JSONObject o, long now) throws JSONException {
         if (!o.has("uid")) o.put("uid", UUID.randomUUID().toString());
-        return o.put("mod", now);
+        return touch(o, "mod", now);
+    }
+
+    /** A change is always later than the version it changes, even when a clock is wrong. */
+    private static JSONObject touch(JSONObject o, String key, long now) throws JSONException {
+        return o.put(key, Math.max(now, o.optLong(key) + 1));
+    }
+
+    static JSONArray gone(JSONObject s) throws JSONException {
+        if (!s.has("gone")) s.put("gone", new JSONArray());
+        return s.getJSONArray("gone");
+    }
+
+    private static void bury(JSONObject s, String uid, long mod) throws JSONException {
+        gone(s).put(new JSONObject().put("uid", uid).put("mod", mod));
+    }
+
+    /** Forgets a deletion. Returns its time, or 0. */
+    private static long unbury(JSONObject s, String uid) throws JSONException {
+        long mod = 0;
+        for (int i = gone(s).length() - 1; i >= 0; i--) {
+            JSONObject g = gone(s).getJSONObject(i);
+            if (!g.optString("uid").equals(uid)) continue;
+            mod = Math.max(mod, g.optLong("mod"));
+            gone(s).remove(i);
+        }
+        return mod;
     }
 
     static long takeId(JSONObject s) throws JSONException {
@@ -120,13 +154,17 @@ final class State {
     static boolean renameDoc(JSONObject s, long docId, String name, long now) throws JSONException {
         JSONObject d = doc(s, docId);
         if (d == null || name.trim().isEmpty()) return false;
-        d.put("name", name.trim()).put("mod", now);
+        touch(d.put("name", name.trim()), "mod", now);
         return true;
     }
 
-    static boolean deleteDoc(JSONObject s, long docId, long now) {
+    static boolean deleteDoc(JSONObject s, long docId, long now) throws JSONException {
         int i = indexOf(docs(s), docId);
         if (i < 0 || docs(s).length() < 2) return false;
+        JSONObject d = docs(s).getJSONObject(i);
+        long last = Math.max(now, d.optLong("mod"));
+        for (int k = 0; k < items(d).length(); k++) last = Math.max(last, items(d).getJSONObject(k).optLong("mod"));
+        bury(s, d.optString("uid"), last);
         docs(s).remove(i);
         return true;
     }
@@ -187,7 +225,9 @@ final class State {
             JSONObject d = docs(s).getJSONObject(k);
             for (int i = items(d).length() - 1; i >= 0; i--) {
                 if (DDay.expired(items(d).getJSONObject(i), today)) {
-                    changed |= apply(s, d.optLong("id"), "remove", items(d).getJSONObject(i).optLong("id"), now);
+                    // Buried with its own time: a change made on another device, or an undo, still wins
+                    remove(s, d, i, items(d).getJSONObject(i).optLong("mod"));
+                    changed = true;
                 }
             }
         }
@@ -198,6 +238,7 @@ final class State {
     static boolean add(JSONObject s, long docId, JSONObject fields, long now) throws JSONException {
         JSONObject d = doc(s, docId);
         if (d == null || items(d).length() >= MAX_ITEMS) return false;
+        if (d.optLong("mod") == 0) d.put("mod", now);
         items(d).put(stamp(new JSONObject(fields.toString()), now).put("id", takeId(s)));
         return true;
     }
@@ -218,12 +259,18 @@ final class State {
         return true;
     }
 
-    private static JSONObject pushTrash(JSONObject doc, JSONObject item, int index, boolean replace) throws JSONException {
+    private static void pushTrash(JSONObject doc, JSONObject item, int index, boolean replace) throws JSONException {
         JSONArray trash = doc.getJSONArray("trash");
         JSONObject t = new JSONObject().put("item", new JSONObject(item.toString())).put("index", index).put("replace", replace);
         trash.put(t);
         while (trash.length() > MAX_TRASH) trash.remove(0);
-        return t;
+    }
+
+    private static void remove(JSONObject s, JSONObject doc, int index, long goneMod) throws JSONException {
+        JSONObject it = items(doc).getJSONObject(index);
+        pushTrash(doc, it, index, false);
+        bury(s, it.optString("uid"), goneMod);
+        items(doc).remove(index);
     }
 
     private static void insert(JSONObject doc, JSONObject item, int index) throws JSONException {
@@ -241,7 +288,7 @@ final class State {
         JSONObject d = doc(s, docId);
         if (d == null) return false;
         JSONArray items = items(d);
-        if (op.equals("undo")) return undo(d, now);
+        if (op.equals("undo")) return undo(s, d, now);
         int i = indexOf(items, itemId);
         if (i < 0) return false;
         JSONObject it = items.getJSONObject(i);
@@ -252,8 +299,7 @@ final class State {
                 stamp(it, now);
                 return true;
             case "remove":
-                pushTrash(d, it, i, false);
-                items.remove(i);
+                remove(s, d, i, Math.max(now, it.optLong("mod")));
                 return true;
             case "up":
             case "down": {
@@ -261,6 +307,7 @@ final class State {
                 if (j < 0 || j >= items.length()) return false;
                 items.put(i, items.getJSONObject(j));
                 items.put(j, it);
+                touch(d, "ord", now);
                 return true;
             }
             default:
@@ -268,7 +315,7 @@ final class State {
         }
     }
 
-    private static boolean undo(JSONObject d, long now) throws JSONException {
+    private static boolean undo(JSONObject s, JSONObject d, long now) throws JSONException {
         JSONArray trash = d.getJSONArray("trash");
         if (trash.length() == 0) return false;
         JSONObject t = trash.getJSONObject(trash.length() - 1);
@@ -277,9 +324,12 @@ final class State {
         if (DDay.expired(old, DDay.dateOf(now))) old.remove("autoDelete");
         int at = indexOf(items(d), old.optLong("id"));
         if (t.optBoolean("replace")) {
-            if (at >= 0) items(d).put(at, old);
+            if (at >= 0) items(d).put(at, old.put("mod", Math.max(old.optLong("mod"), items(d).getJSONObject(at).optLong("mod") + 1)));
         } else if (at < 0) {
+            long buried = unbury(s, old.optString("uid"));
+            old.put("mod", Math.max(old.optLong("mod"), buried + 1));
             insert(d, old, t.optInt("index"));
+            touch(d, "ord", now);
         }
         return true;
     }

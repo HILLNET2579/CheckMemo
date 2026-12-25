@@ -218,9 +218,9 @@ public class AddActivity extends MemoActivity {
         }
         String onWord = on, offWord = off;
         long now = System.currentTimeMillis();
-        if (editId >= 0) {
-            Store.edit(this, s -> State.update(s, docId, editId, State.fields(text, check, onWord, offWord, date, autoDelete), now));
-        } else if (!Store.edit(this, s -> State.add(s, State.docOrFirst(s, docId).optLong("id"),
+        // An item that was deleted meanwhile, by its date or by another device, is added again
+        boolean changed = editId >= 0 && Store.edit(this, s -> State.update(s, docId, editId, State.fields(text, check, onWord, offWord, date, autoDelete), now));
+        if (!changed && !Store.edit(this, s -> State.add(s, State.docOrFirst(s, docId).optLong("id"),
                 State.fields(text, check, onWord, offWord, date, autoDelete), now))) {
             Toast.makeText(this, "메모가 가득 찼어요", Toast.LENGTH_SHORT).show();
             return;
