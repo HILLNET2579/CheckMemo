@@ -28,21 +28,19 @@ public class MainActivity extends ScreenActivity {
         View menu = icon(R.drawable.ic_gear, "설정");
         menu.setOnClickListener(v -> startActivity(new Intent(this, MenuActivity.class)));
 
-        JSONArray docs = State.docs(Store.load(this));
-        boolean canDelete = docs.length() > 1;
+        JSONArray docs = State.shownDocs(Store.load(this));
         RowList rows = new RowList(this, new RowList.Listener() {
             public void change(int i) { edit(docs.optJSONObject(i).optLong("id")); }
             public void delete(int i) { MainActivity.this.delete(docs.optJSONObject(i)); }
             public void move(int from, int to) {}
         });
-        rows.deletable = canDelete;
-        for (int i = 0; i < docs.length(); i++) rows.addRow(docRow(docs.optJSONObject(i), canDelete), null);
+        for (int i = 0; i < docs.length(); i++) rows.addRow(docRow(docs.optJSONObject(i)), null);
         LinearLayout list = column();
         list.addView(rows, match());
         // The last row of the list, after the same line as between the documents
         View line = new View(this);
         line.setBackgroundColor(track);
-        list.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
+        if (docs.length() > 0) list.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
         TextView create = press(text("새 문서", 17, ink, false), 0);
         create.setGravity(Gravity.CENTER_VERTICAL);
         create.setMinHeight(dp(60));
@@ -60,7 +58,7 @@ public class MainActivity extends ScreenActivity {
         setScreen(bar(null, title, menu), list, bigButton("홈 화면에 위젯 추가", v -> pin()));
     }
 
-    private LinearLayout docRow(JSONObject d, boolean canDelete) {
+    private LinearLayout docRow(JSONObject d) {
         long id = d.optLong("id");
         String name = d.optString("name");
         LinearLayout row = new LinearLayout(this);
@@ -72,10 +70,7 @@ public class MainActivity extends ScreenActivity {
         row.addView(text(name, 17, ink, true), weight());
         row.addView(text(State.items(d).length() + "개", 15, soft, false), wrap());
         View more = icon(R.drawable.ic_more, name + " 관리");
-        more.setOnClickListener(v -> {
-            if (canDelete) popup(v, new String[]{"수정", "삭제"}, new int[]{R.drawable.ic_edit, R.drawable.ic_trash}, new Runnable[]{() -> edit(id), () -> delete(d)});
-            else popup(v, new String[]{"수정"}, new int[]{R.drawable.ic_edit}, new Runnable[]{() -> edit(id)});
-        });
+        more.setOnClickListener(v -> popup(v, new String[]{"수정", "삭제"}, new int[]{R.drawable.ic_edit, R.drawable.ic_trash}, new Runnable[]{() -> edit(id), () -> delete(d)}));
         row.addView(more);
         return row;
     }

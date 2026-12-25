@@ -6,6 +6,7 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -25,7 +26,7 @@ final class Merge {
     /** What is sent to the other devices, in the same order on every device. */
     static JSONObject export(JSONObject s) throws JSONException {
         TreeMap<String, JSONObject> docs = new TreeMap<>();
-        for (JSONObject d : list(State.docs(s))) {
+        for (JSONObject d : list(State.shownDocs(s))) {
             JSONArray items = new JSONArray();
             for (JSONObject it : list(State.items(d))) {
                 JSONObject copy = new JSONObject(it.toString());
@@ -70,13 +71,12 @@ final class Merge {
             if (dead != null && dead >= Math.max(lastChange(a), lastChange(b))) continue;
             docs.add(mergeDoc(s, a, b, gone));
         }
-        // A first document that nobody has used gives way to the others
-        Collections.sort(docs, (x, y) -> Boolean.compare(unused(x), unused(y)));
+        // A first document that nobody has used gives way to the others, and the hidden one gives way first
+        Collections.sort(docs, Comparator.comparing(Merge::unused).thenComparing(State::blank));
         while (docs.size() > 1 && unused(docs.get(docs.size() - 1))) docs.remove(docs.size() - 1);
         s.put("docs", new JSONArray(docs));
         if (docs.isEmpty()) {
-            State.addDoc(s, State.FIRST_DOC, 0);
-            State.docs(s).getJSONObject(0).put("mod", 0);
+            State.addBlank(s);
         }
 
         for (JSONObject d : docs) {

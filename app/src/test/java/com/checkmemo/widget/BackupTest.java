@@ -124,4 +124,12 @@ public class BackupTest {
         for (int i = 0; i < State.docs(r).length(); i++) after.append(State.docs(r).getJSONObject(i).getString("name"));
         assertEquals(names.toString(), after.toString());
     }
+
+    @Test
+    public void importWorksAfterTheLastDocumentIsDeleted() throws Exception {
+        State.deleteDoc(s, doc, 30);
+        assertEquals("xy", texts(Backup.add(s, file)));
+        assertEquals("xy", texts(Backup.replace(s, file, 100)));
+        assertThrows("nothing to export", JSONException.class, () -> Backup.read(Backup.write(s)));
+    }
 }

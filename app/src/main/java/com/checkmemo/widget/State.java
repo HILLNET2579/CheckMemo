@@ -11,6 +11,7 @@ import java.util.UUID;
  * The saved data and every change to it, without Android, so that it can be tested on a PC.
  * State: {v:2, next, theme, custom, docs:[doc], gone:[{uid, mod}]}. Doc: {id, uid, name, mod, ord, items, trash}.
  * "gone" remembers what was deleted, for the other devices. "ord" is the time of the last move in the list.
+ * "blank" marks the hidden document that stands in after the last one was deleted, until it is used.
  * An item: {id, uid, mod, text} is a plain memo; with "check" (true/false) it is a check item,
  * and "on"/"off" hold the words shown when checked/unchecked (absent: a box).
  * "due" is its target date, and "autoDelete" deletes it from the next day on.
@@ -132,6 +133,22 @@ final class State {
         return s.optJSONArray("docs");
     }
 
+    /** Whether a document only stands in for the last one that was deleted. The first item or a name makes it a real one. */
+    static boolean blank(JSONObject d) {
+        return d.optBoolean("blank") && d.optLong("mod") == 0 && items(d).length() == 0;
+    }
+
+    /** The documents to list. There may be none, while docs() always has one, so that a widget has a place to add to. */
+    static JSONArray shownDocs(JSONObject s) {
+        JSONArray shown = new JSONArray();
+        for (int i = 0; i < docs(s).length(); i++) if (!blank(docs(s).optJSONObject(i))) shown.put(docs(s).optJSONObject(i));
+        return shown;
+    }
+
+    static void addBlank(JSONObject s) throws JSONException {
+        doc(s, addDoc(s, FIRST_DOC, 0)).put("mod", 0).put("blank", true);
+    }
+
     static JSONObject doc(JSONObject s, long docId) {
         int i = indexOf(docs(s), docId);
         return i < 0 ? null : docs(s).optJSONObject(i);
@@ -145,6 +162,7 @@ final class State {
     /** Returns the new document's id, or -1 for an empty name or too many documents. */
     static long addDoc(JSONObject s, String name, long now) throws JSONException {
         if (name.trim().isEmpty() || docs(s).length() >= MAX_DOCS) return -1;
+        for (int i = docs(s).length() - 1; i >= 0; i--) if (blank(docs(s).getJSONObject(i))) docs(s).remove(i);
         long id = takeId(s);
         docs(s).put(stamp(new JSONObject(), now).put("id", id).put("name", name.trim())
                 .put("items", new JSONArray()).put("trash", new JSONArray()));
@@ -160,12 +178,13 @@ final class State {
 
     static boolean deleteDoc(JSONObject s, long docId, long now) throws JSONException {
         int i = indexOf(docs(s), docId);
-        if (i < 0 || docs(s).length() < 2) return false;
-        JSONObject d = docs(s).getJSONObject(i);
+        JSONObject d = i < 0 ? null : docs(s).getJSONObject(i);
+        if (d == null || blank(d)) return false;
         long last = Math.max(now, d.optLong("mod"));
         for (int k = 0; k < items(d).length(); k++) last = Math.max(last, items(d).getJSONObject(k).optLong("mod"));
         bury(s, d.optString("uid"), last);
         docs(s).remove(i);
+        if (docs(s).length() == 0) addBlank(s);
         return true;
     }
 

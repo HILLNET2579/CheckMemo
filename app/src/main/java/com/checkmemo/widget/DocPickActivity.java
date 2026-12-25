@@ -28,7 +28,7 @@ public class DocPickActivity extends MemoActivity {
 
         LinearLayout panel = panel();
         panel.addView(text(getString(R.string.pick_doc), 18, ink, true), margins(0, 0, 0, 8));
-        JSONArray docs = State.docs(s);
+        JSONArray docs = State.shownDocs(s);
         for (int i = 0; i < docs.length(); i++) {
             JSONObject d = docs.optJSONObject(i);
             long id = d.optLong("id");

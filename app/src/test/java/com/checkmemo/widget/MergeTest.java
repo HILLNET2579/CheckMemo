@@ -227,4 +227,28 @@ public class MergeTest {
         assertFalse(Merge.same(new JSONObject("{\"b\":[1,2]}"), new JSONObject("{\"b\":[2,1]}")));
         assertNotEquals(null, Merge.export(a));
     }
+
+    @Test
+    public void deletingTheLastDocumentReachesTheOtherDevice() throws Exception {
+        State.deleteDoc(a, doc(a), 30);
+        sync();
+        assertEquals(0, State.shownDocs(a).length());
+        assertEquals(0, State.shownDocs(b).length());
+    }
+
+    @Test
+    public void hiddenDocumentGivesWayToTheOtherDevice() throws Exception {
+        State.deleteDoc(a, doc(a), 30);
+        add(b, "later", 40);
+        sync();
+        assertEquals("a later change keeps the whole document", "xylater", texts(a));
+        assertEquals(1, State.docs(a).length());
+    }
+
+    @Test
+    public void newInstallAndEmptiedDeviceAgree() throws Exception {
+        State.deleteDoc(a, doc(a), 30);
+        b = State.open(null, 1).state;
+        sync();
+    }
 }

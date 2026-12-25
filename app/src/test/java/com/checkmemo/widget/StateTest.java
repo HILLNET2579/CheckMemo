@@ -206,10 +206,37 @@ public class StateTest {
     }
 
     @Test
-    public void lastDocumentCannotBeDeleted() throws Exception {
+    public void lastDocumentCanBeDeleted() throws Exception {
         JSONObject s = v1();
-        assertFalse(State.deleteDoc(s, first(s), 5));
+        long old = first(s);
+        assertTrue(State.deleteDoc(s, old, 5));
+        assertNull(State.doc(s, old));
+        assertEquals("nothing is listed", 0, State.shownDocs(s).length());
+        assertEquals("it stays so after a restart", 0, State.shownDocs(State.open(s.toString(), 6).state).length());
+        assertFalse("there is nothing left to delete", State.deleteDoc(s, first(s), 7));
+    }
+
+    @Test
+    public void widgetCanAddAfterTheLastDocumentIsDeleted() throws Exception {
+        JSONObject s = v1();
+        State.deleteDoc(s, first(s), 5);
+        assertTrue(State.add(s, State.docOrFirst(s, -1).getLong("id"), State.fields("new", false, null, null), 6));
+        assertEquals(1, State.shownDocs(s).length());
+        assertEquals(1, State.items(State.shownDocs(s).getJSONObject(0)).length());
+    }
+
+    @Test
+    public void newDocumentTakesThePlaceOfTheHiddenOne() throws Exception {
+        JSONObject s = v1();
+        State.deleteDoc(s, first(s), 5);
+        long d = State.addDoc(s, "x", 6);
         assertEquals(1, State.docs(s).length());
+        assertEquals("a widget shows it", d, State.docOrFirst(s, -1).getLong("id"));
+    }
+
+    @Test
+    public void firstDocumentOfANewInstallIsListed() {
+        assertEquals(1, State.shownDocs(State.open(null, 1).state).length());
     }
 
     @Test

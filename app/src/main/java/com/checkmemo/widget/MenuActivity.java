@@ -235,6 +235,10 @@ public class MenuActivity extends ScreenActivity {
     // ---- export and import ----
 
     private void askExport() {
+        if (State.shownDocs(Store.load(this)).length() == 0) {
+            toast("내보낼 문서가 없어요");
+            return;
+        }
         start(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json")
                 .putExtra(Intent.EXTRA_TITLE, "체크메모-" + LocalDate.now() + ".json"), EXPORT);
     }
