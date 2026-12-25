@@ -12,13 +12,15 @@ public class ActionActivity extends Activity {
         Intent in = getIntent();
         String op = in.getStringExtra(MemoWidget.EXTRA_OP);
         long id = in.getLongExtra(MemoWidget.EXTRA_ID, 0);
+        long doc = in.getLongExtra(MemoWidget.EXTRA_DOC, -1);
         if ("edit_item".equals(op)) {
             Intent edit = new Intent(this, AddActivity.class)
                     .putExtra(AddActivity.EXTRA_EDIT_ID, id)
+                    .putExtra(MemoWidget.EXTRA_DOC, doc)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             startActivity(edit);
         } else if (op != null) {
-            Store.apply(this, op, id);
+            Store.edit(this, s -> State.apply(s, doc, op, id, System.currentTimeMillis()));
             MemoWidget.updateAll(this);
         }
         finish();

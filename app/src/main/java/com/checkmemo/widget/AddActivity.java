@@ -1,19 +1,11 @@
 package com.checkmemo.widget;
 
-import android.app.Activity;
-import android.content.res.ColorStateList;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.Editable;
-import android.text.InputFilter;
-import android.text.InputType;
 import android.text.TextWatcher;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -27,7 +19,7 @@ import org.json.JSONObject;
  * Top: plain memo or checklist. For a checklist: the check style (default, 있음/없음, custom),
  * and for custom the words shown when checked and unchecked.
  */
-public class AddActivity extends Activity {
+public class AddActivity extends MemoActivity {
 
     static final String EXTRA_EDIT_ID = "edit_id";
 
@@ -36,9 +28,8 @@ public class AddActivity extends Activity {
     private static final int LABEL_MAX = 6;
 
     private int kind, style;
-    private long editId = -1;
+    private long editId = -1, docId;
 
-    private int ground, ink, soft, box, accent, onAccent, track, error;
     private TextView segMemo, segCheck, styleBox, styleYesNo, styleCustom, contentError;
     private EditText content, onField, offField;
     private View checkSection, customSection;
@@ -47,18 +38,11 @@ public class AddActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         JSONObject s = Store.load(this);
-        int t = Th.clamp(s.optInt("theme"));
-        ground = getColor(Th.GROUND[t]);
-        ink = getColor(Th.INK[t]);
-        soft = getColor(Th.SOFT[t]);
-        box = getColor(Th.BOX[t]);
-        accent = getColor(Th.ACCENT[t]);
-        onAccent = getColor(Th.ON_ACCENT[t]);
-        track = getColor(Th.TRACK[t]);
-        error = getColor(R.color.error);
 
+        docId = getIntent().getLongExtra(MemoWidget.EXTRA_DOC, -1);
         editId = getIntent().getLongExtra(EXTRA_EDIT_ID, -1);
-        JSONObject item = editId >= 0 ? Store.find(s, editId) : null;
+        JSONObject doc = State.docOrFirst(s, docId);
+        JSONObject item = editId >= 0 ? State.find(doc, editId) : null;
         if (editId >= 0 && item == null) {
             finish();
             return;
@@ -68,8 +52,8 @@ public class AddActivity extends Activity {
         style = clampStyle(Store.lastStyle(this));
         String onText = "", offText = "";
         if (item != null) {
-            kind = Store.isCheck(item) ? KIND_CHECK : KIND_MEMO;
-            String on = Store.word(item, true), off = Store.word(item, false);
+            kind = State.isCheck(item) ? KIND_CHECK : KIND_MEMO;
+            String on = State.word(item, true), off = State.word(item, false);
             if (on == null && off == null) style = STYLE_BOX;
             else if ("있음".equals(on) && "없음".equals(off)) style = STYLE_YESNO;
             else {
@@ -80,10 +64,7 @@ public class AddActivity extends Activity {
             if (kind == KIND_MEMO) style = clampStyle(Store.lastStyle(this));
         }
 
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(20), dp(18), dp(20), dp(12));
-        panel.setBackground(round(ground, dp(20), 0, 0));
+        LinearLayout panel = panel();
 
         TextView title = text(item == null ? "새 항목" : "항목 수정", 18, ink, true);
         panel.addView(title, wrap());
@@ -102,7 +83,7 @@ public class AddActivity extends Activity {
         panel.addView(seg, margins(0, 14, 0, 0));
 
         panel.addView(label("내용"), margins(0, 14, 0, 4));
-        content = field("새 메모를 입력하세요", false);
+        content = field("새 메모를 입력하세요", 0);
         content.setText(item == null ? "" : item.optString("text"));
         content.setSelection(content.getText().length());
         content.addTextChangedListener(new TextWatcher() {
@@ -135,8 +116,8 @@ public class AddActivity extends Activity {
         // custom words
         LinearLayout custom = new LinearLayout(this);
         custom.setOrientation(LinearLayout.HORIZONTAL);
-        onField = field("확정", true);
-        offField = field("미정", true);
+        onField = field("확정", LABEL_MAX);
+        offField = field("미정", LABEL_MAX);
         onField.setText(onText);
         offField.setText(offText);
         custom.addView(column("체크 시", onField, "예: 완료, 있음, O"), weight());
@@ -191,9 +172,12 @@ public class AddActivity extends Activity {
             on = onField.getText().toString().trim();
             off = offField.getText().toString().trim();
         }
+        String onWord = on, offWord = off;
+        long now = System.currentTimeMillis();
         if (editId >= 0) {
-            Store.update(this, editId, text, check, on, off);
-        } else if (!Store.add(this, text, check, on, off)) {
+            Store.edit(this, s -> State.update(s, docId, editId, State.fields(text, check, onWord, offWord), now));
+        } else if (!Store.edit(this, s -> State.add(s, State.docOrFirst(s, docId).optLong("id"),
+                State.fields(text, check, onWord, offWord), now))) {
             Toast.makeText(this, "메모가 가득 찼어요", Toast.LENGTH_SHORT).show();
             return;
         }
@@ -204,120 +188,5 @@ public class AddActivity extends Activity {
 
     private static int clampStyle(int s) {
         return s < STYLE_BOX || s > STYLE_CUSTOM ? STYLE_BOX : s;
-    }
-
-    // ---- small view helpers ----
-
-    private int dp(float v) {
-        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
-    }
-
-    private GradientDrawable round(int fill, int radius, int strokeWidth, int strokeColor) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(fill);
-        g.setCornerRadius(radius);
-        if (strokeWidth > 0) g.setStroke(strokeWidth, strokeColor);
-        return g;
-    }
-
-    private TextView text(String s, float sp, int color, boolean bold) {
-        TextView v = new TextView(this);
-        v.setText(s);
-        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        v.setTextColor(color);
-        if (bold) v.setTypeface(Typeface.DEFAULT_BOLD);
-        return v;
-    }
-
-    private TextView label(String s) {
-        return text(s, 12, soft, false);
-    }
-
-    private TextView choice(String s, float sp) {
-        TextView v = text(s, sp, ink, false);
-        v.setGravity(Gravity.CENTER);
-        v.setMinHeight(dp(38));
-        v.setPadding(dp(6), dp(6), dp(6), dp(6));
-        v.setMaxLines(1);
-        return v;
-    }
-
-    private void paintChoice(TextView v, boolean on, boolean inSegment) {
-        if (on) {
-            v.setBackground(round(accent, dp(inSegment ? 9 : 10), 0, 0));
-            v.setTextColor(onAccent);
-            v.setTypeface(Typeface.DEFAULT_BOLD);
-        } else {
-            v.setBackground(inSegment ? null : round(ground, dp(10), dp(1), track));
-            v.setTextColor(ink);
-            v.setTypeface(Typeface.DEFAULT);
-        }
-        v.setSelected(on);
-    }
-
-    private EditText field(String hint, boolean shortWord) {
-        EditText e = new EditText(this);
-        e.setHint(hint);
-        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        e.setTextColor(ink);
-        e.setHintTextColor(withAlpha(soft, 0.75f));
-        e.setBackground(round(box, dp(10), dp(1), track));
-        e.setPadding(dp(12), dp(10), dp(12), dp(10));
-        e.setBackgroundTintList((ColorStateList) null);
-        if (shortWord) {
-            e.setSingleLine(true);
-            e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(LABEL_MAX)});
-            e.setImeOptions(EditorInfo.IME_ACTION_NEXT);
-        } else {
-            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-            e.setMaxLines(4);
-        }
-        return e;
-    }
-
-    private LinearLayout column(String title, EditText field, String example) {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        c.addView(label(title), margins(0, 10, 0, 4));
-        c.addView(field, match());
-        c.addView(text(example, 11, withAlpha(soft, 0.85f), false), margins(2, 4, 0, 0));
-        return c;
-    }
-
-    private TextView button(String s, int color) {
-        TextView v = text(s, 15, color, true);
-        v.setGravity(Gravity.CENTER);
-        v.setMinHeight(dp(44));
-        v.setMinWidth(dp(64));
-        v.setPadding(dp(12), 0, dp(12), 0);
-        return v;
-    }
-
-    private static int withAlpha(int color, float a) {
-        return (Math.round(a * 255) << 24) | (color & 0x00FFFFFF);
-    }
-
-    private LinearLayout.LayoutParams wrap() {
-        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-    }
-
-    private LinearLayout.LayoutParams match() {
-        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-    }
-
-    private LinearLayout.LayoutParams weight() {
-        return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-    }
-
-    private LinearLayout.LayoutParams weightGap() {
-        LinearLayout.LayoutParams p = weight();
-        p.setMarginStart(dp(8));
-        return p;
-    }
-
-    private LinearLayout.LayoutParams margins(int start, int top, int end, int bottom) {
-        LinearLayout.LayoutParams p = match();
-        p.setMargins(dp(start), dp(top), dp(end), dp(bottom));
-        return p;
     }
 }
