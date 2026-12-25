@@ -257,18 +257,23 @@ final class RowList extends LinearLayout {
         postOnAnimation(autoScroll);
     }
 
+    /** The place of a row that is held at top to bottom, by the middles of all rows before the move. */
+    static int place(float[] middles, int from, float top, float bottom) {
+        int at = from;
+        for (int i = middles.length - 1; i >= 0; i--) {
+            if (i < from && top < middles[i]) at = i;
+            if (i > from && at == from && bottom > middles[i]) at = i;
+        }
+        return at;
+    }
+
     private void drag() {
         float y = lastRawY - dragRawY + scrolled() - dragScroll;
         y = Math.max(gap - row.getTop(), Math.min(getHeight() - row.getBottom(), y));
         row.setTranslationY(y);
-        float middle = (row.getTop() + row.getBottom()) / 2f + y;
-        int at = from;
-        for (int i = 0; i < getChildCount(); i++) {
-            View c = getChildAt(i);
-            float m = (c.getTop() + c.getBottom()) / 2f;
-            if (i < from && middle < m) at = Math.min(at, i);
-            if (i > from && middle > m) at = i;
-        }
+        float[] middles = new float[getChildCount()];
+        for (int i = 0; i < middles.length; i++) middles[i] = (getChildAt(i).getTop() + getChildAt(i).getBottom()) / 2f;
+        int at = place(middles, from, row.getTop() + y, row.getBottom() + y);
         if (at == to) return;
         to = at;
         int step = row.getHeight() + gap;
