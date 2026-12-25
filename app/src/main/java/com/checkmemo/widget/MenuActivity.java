@@ -23,7 +23,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 
-/** The menu of the app. It slides in from the right. */
+/** The settings of the app. The screen slides in from the right. */
 public class MenuActivity extends ScreenActivity {
 
     private static final int EXPORT = 1, IMPORT = 2;
@@ -47,18 +47,26 @@ public class MenuActivity extends ScreenActivity {
         if (Build.VERSION.SDK_INT < 34) overridePendingTransition(R.anim.slide_stay, R.anim.slide_out);
     }
 
+    /** The darker of the two colors is behind, and the entries stand out in the lighter one, by day and by night. */
+    @Override
+    int backdrop() {
+        return Palette.contrast(box, 0xFF000000) < Palette.contrast(ground, 0xFF000000) ? box : ground;
+    }
+
     @Override
     void show() {
         View back = icon(R.drawable.ic_back, "뒤로");
         back.setOnClickListener(v -> finish());
         LinearLayout list = column();
+        list.addView(text("앱 설정", 14, soft, true), margins(4, 12, 0, 0));
         list.addView(entry("테마 설정", null, () -> startActivity(new Intent(this, ThemeActivity.class))), margins(0, 8, 0, 0));
-        list.addView(entry("드라이브 동기화", null, () -> startActivity(new Intent(this, SyncActivity.class))), margins(0, 8, 0, 0));
         list.addView(entry("스와이프 설정", "← " + name(Store.swipe(this, true)) + "   → " + name(Store.swipe(this, false)), this::openSwipe), margins(0, 8, 0, 0));
         list.addView(entry("반응 속도", "꾹 누르기 " + Store.holdMs(this) + "ms", this::openHold), margins(0, 8, 0, 0));
+        list.addView(text("백업", 14, soft, true), margins(4, 28, 0, 0));
         list.addView(entry("내보내기", "모든 문서를 파일로 저장", this::askExport), margins(0, 8, 0, 0));
         list.addView(entry("불러오기", "내보낸 파일에서 문서 가져오기", this::askImport), margins(0, 8, 0, 0));
-        setScreen(bar(back, title("메뉴"), null), list, null);
+        list.addView(entry("드라이브 동기화", null, () -> startActivity(new Intent(this, SyncActivity.class))), margins(0, 8, 0, 0));
+        setScreen(bar(back, title("설정"), null), list, null);
     }
 
     private View entry(String name, String about, Runnable open) {
@@ -66,7 +74,7 @@ public class MenuActivity extends ScreenActivity {
         e.setGravity(Gravity.CENTER_VERTICAL);
         e.setMinimumHeight(dp(60));
         e.setPadding(dp(16), dp(10), dp(16), dp(10));
-        e.setBackground(round(box, dp(12), 0, 0));
+        e.setBackground(round(backdrop() == box ? ground : box, dp(12), 0, 0));
         e.addView(text(name, 16, ink, true), match());
         if (about != null) e.addView(text(about, 13, soft, false), margins(0, 2, 0, 0));
         e.setOnClickListener(v -> open.run());

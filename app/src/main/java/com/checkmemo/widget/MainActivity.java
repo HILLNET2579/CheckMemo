@@ -24,7 +24,7 @@ public class MainActivity extends ScreenActivity {
 
     @Override
     void show() {
-        View menu = icon(R.drawable.ic_menu, "메뉴");
+        View menu = icon(R.drawable.ic_menu, "설정");
         menu.setOnClickListener(v -> startActivity(new Intent(this, MenuActivity.class)));
 
         JSONArray docs = State.docs(Store.load(this));

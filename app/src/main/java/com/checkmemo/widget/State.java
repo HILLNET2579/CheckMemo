@@ -153,7 +153,7 @@ final class State {
 
     static boolean renameDoc(JSONObject s, long docId, String name, long now) throws JSONException {
         JSONObject d = doc(s, docId);
-        if (d == null || name.trim().isEmpty()) return false;
+        if (d == null || name.trim().isEmpty() || name.trim().equals(d.optString("name"))) return false;
         touch(d.put("name", name.trim()), "mod", now);
         return true;
     }

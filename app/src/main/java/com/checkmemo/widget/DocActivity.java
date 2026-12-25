@@ -1,7 +1,9 @@
 package com.checkmemo.widget;
 
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.text.InputFilter;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -20,9 +22,12 @@ import java.time.LocalDate;
 
 /**
  * One document in the app. A tap on the words changes them in place, the pencil opens the input window,
- * and holding a row moves it. The name at the top can be changed too.
+ * and holding a row moves it. The name at the top is changed in place too.
  */
 public class DocActivity extends ScreenActivity {
+
+    /** Stands for the name of the document where the id of an item is typed in. */
+    private static final long NAME = -2;
 
     private long docId, typingId = -1;
     private EditText typing;
@@ -86,6 +91,13 @@ public class DocActivity extends ScreenActivity {
     }
 
     private View name(String name) {
+        if (typingId == NAME) {
+            typing = typingField(name, 22);
+            typing.setTypeface(Typeface.DEFAULT_BOLD);
+            typing.setMaxLines(1);
+            typing.setFilters(new InputFilter[]{new InputFilter.LengthFilter(DocPickActivity.NAME_MAX)});
+            return typing;
+        }
         TextView n = title(name);
         n.setMinHeight(dp(48));
         n.setGravity(Gravity.CENTER_VERTICAL);
@@ -96,12 +108,7 @@ public class DocActivity extends ScreenActivity {
         pencil.setBounds(0, 0, dp(16), dp(16));
         n.setCompoundDrawablesRelative(null, null, pencil, null);
         n.setCompoundDrawablePadding(dp(8));
-        n.setOnClickListener(v -> {
-            stopTyping();
-            askName("이름 변경", name, "저장", to -> {
-                if (Store.edit(this, s -> State.renameDoc(s, docId, to, System.currentTimeMillis()))) MemoWidget.updateAll(this);
-            });
-        });
+        n.setOnClickListener(v -> type(NAME));
         // Only as wide as the name, so that the pencil stands next to it
         LinearLayout side = new LinearLayout(this);
         side.addView(n, wrap());
@@ -134,7 +141,7 @@ public class DocActivity extends ScreenActivity {
             row.addView(text(day, 15, soft, true), end(8));
         }
         if (id == typingId) {
-            typing = typingField(words);
+            typing = typingField(words, 15);
             row.addView(typing, weight());
         } else {
             TextView text = text(words, 15, on ? soft : ink, false);
@@ -153,12 +160,12 @@ public class DocActivity extends ScreenActivity {
         rows.addRow(row, handle);
     }
 
-    // ---- typing in a row ----
+    // ---- typing in a row, or in the name ----
 
-    private EditText typingField(String words) {
+    private EditText typingField(String words, float sp) {
         EditText e = new EditText(this);
         e.setText(words);
-        e.setTextSize(15);
+        e.setTextSize(sp);
         e.setTextColor(ink);
         e.setBackground(null);
         e.setPadding(0, 0, 0, 0);
@@ -182,7 +189,7 @@ public class DocActivity extends ScreenActivity {
         super.redraw();
     }
 
-    /** Saves what was typed. Empty words leave the item as it was. */
+    /** Saves what was typed. Empty words change nothing. */
     private void stopTyping() {
         if (typing == null) return;
         String words = typing.getText().toString();
@@ -192,7 +199,8 @@ public class DocActivity extends ScreenActivity {
         typingId = -1;
         WindowInsetsController c = getWindow().getInsetsController();
         if (c != null) c.hide(WindowInsets.Type.ime());
-        if (Store.edit(this, s -> State.reword(s, docId, id, words, System.currentTimeMillis()))) MemoWidget.updateAll(this);
+        long now = System.currentTimeMillis();
+        if (Store.edit(this, s -> id == NAME ? State.renameDoc(s, docId, words, now) : State.reword(s, docId, id, words, now))) MemoWidget.updateAll(this);
         super.redraw();
     }
 

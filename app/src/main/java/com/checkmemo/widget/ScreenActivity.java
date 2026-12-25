@@ -56,6 +56,11 @@ abstract class ScreenActivity extends MemoActivity {
         show();
     }
 
+    /** The color behind everything. */
+    int backdrop() {
+        return ground;
+    }
+
     /** Builds the screen and hands it to setScreen(). */
     abstract void show();
 
@@ -71,7 +76,7 @@ abstract class ScreenActivity extends MemoActivity {
 
         LinearLayout root = column();
         root.setFitsSystemWindows(true);
-        root.setBackgroundColor(ground);
+        root.setBackgroundColor(backdrop());
         root.addView(in, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
         ScrollView now = scroll;
@@ -79,7 +84,7 @@ abstract class ScreenActivity extends MemoActivity {
 
         int dark = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
         WindowInsetsController c = getWindow().getInsetsController();
-        if (c != null) c.setSystemBarsAppearance(Palette.contrast(ground, 0xFF000000) > Palette.contrast(ground, 0xFFFFFFFF) ? dark : 0, dark);
+        if (c != null) c.setSystemBarsAppearance(Palette.contrast(backdrop(), 0xFF000000) > Palette.contrast(backdrop(), 0xFFFFFFFF) ? dark : 0, dark);
     }
 
     void askName(String title, String name, String ok, Consumer<String> then) {

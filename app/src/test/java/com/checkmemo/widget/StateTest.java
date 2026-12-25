@@ -201,6 +201,7 @@ public class StateTest {
         assertEquals(-1, State.addDoc(s, "  ", 5));
         assertFalse(State.renameDoc(s, first(s), " ", 5));
         assertTrue(State.renameDoc(s, first(s), "집", 5));
+        assertFalse("the same name is no change", State.renameDoc(s, first(s), "집", 6));
         assertEquals("집", State.doc(s, first(s)).getString("name"));
     }
 
