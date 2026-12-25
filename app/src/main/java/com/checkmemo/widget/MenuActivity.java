@@ -4,6 +4,9 @@ import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -11,6 +14,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import org.json.JSONException;
@@ -58,27 +62,86 @@ public class MenuActivity extends ScreenActivity {
         View back = icon(R.drawable.ic_back, "뒤로");
         back.setOnClickListener(v -> finish());
         LinearLayout list = column();
-        list.addView(text("앱 설정", 14, soft, true), margins(4, 12, 0, 0));
-        list.addView(entry("테마 설정", null, () -> startActivity(new Intent(this, ThemeActivity.class))), margins(0, 8, 0, 0));
-        list.addView(entry("스와이프 설정", "← " + name(Store.swipe(this, true)) + "   → " + name(Store.swipe(this, false)), this::openSwipe), margins(0, 8, 0, 0));
-        list.addView(entry("반응 속도", "꾹 누르기 " + Store.holdMs(this) + "ms", this::openHold), margins(0, 8, 0, 0));
-        list.addView(text("백업", 14, soft, true), margins(4, 28, 0, 0));
-        list.addView(entry("내보내기", "모든 문서를 파일로 저장", this::askExport), margins(0, 8, 0, 0));
-        list.addView(entry("불러오기", "내보낸 파일에서 문서 가져오기", this::askImport), margins(0, 8, 0, 0));
-        list.addView(entry("드라이브 동기화", null, () -> startActivity(new Intent(this, SyncActivity.class))), margins(0, 8, 0, 0));
+        list.addView(text("앱 설정", 14, soft, true), margins(16, 12, 0, 0));
+        list.addView(group(
+                entry("테마 설정", null, () -> startActivity(new Intent(this, ThemeActivity.class))),
+                entry("스와이프 설정", "← " + name(Store.swipe(this, true)) + "   → " + name(Store.swipe(this, false)), this::openSwipe),
+                entry("반응 속도", "꾹 누르기 " + Store.holdMs(this) + "ms", this::openHold),
+                entry("항목 버튼", buttons(), this::openButtons)), margins(0, 8, 0, 0));
+        list.addView(text("백업", 14, soft, true), margins(16, 28, 0, 0));
+        list.addView(group(
+                entry("내보내기", "모든 문서를 파일로 저장", this::askExport),
+                entry("불러오기", "내보낸 파일에서 문서 가져오기", this::askImport),
+                entry("드라이브 동기화", null, () -> startActivity(new Intent(this, SyncActivity.class)))), margins(0, 8, 0, 0));
         setScreen(bar(back, title("설정"), null), list, null);
+    }
+
+    /** Entries that belong together, on one rounded surface with thin lines between them. */
+    private View group(View... entries) {
+        LinearLayout g = column();
+        g.setBackground(round(backdrop() == box ? ground : box, dp(14), 0, 0));
+        g.setClipToOutline(true);
+        for (int i = 0; i < entries.length; i++) {
+            if (i > 0) {
+                View line = new View(this);
+                line.setBackgroundColor(track);
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(0.5f)));
+                p.setMarginStart(dp(16));
+                g.addView(line, p);
+            }
+            g.addView(entries[i], match());
+        }
+        return g;
     }
 
     private View entry(String name, String about, Runnable open) {
         LinearLayout e = column();
         e.setGravity(Gravity.CENTER_VERTICAL);
-        e.setMinimumHeight(dp(60));
+        e.setMinimumHeight(dp(56));
         e.setPadding(dp(16), dp(10), dp(16), dp(10));
-        e.setBackground(round(backdrop() == box ? ground : box, dp(12), 0, 0));
-        e.addView(text(name, 16, ink, true), match());
-        if (about != null) e.addView(text(about, 13, soft, false), margins(0, 2, 0, 0));
+        e.addView(text(name, 17, ink, false), match());
+        if (about != null) e.addView(text(about, 14, soft, false), margins(0, 2, 0, 0));
         e.setOnClickListener(v -> open.run());
-        return e;
+        return press(e, 0);
+    }
+
+    // ---- the buttons of an item ----
+
+    private String buttons() {
+        boolean edit = Store.showsEdit(this), delete = Store.showsDelete(this);
+        return edit && delete ? "연필, 휴지통" : edit ? "연필만 표시" : delete ? "휴지통만 표시" : "모두 숨김";
+    }
+
+    private void openButtons() {
+        LinearLayout p = panel();
+        p.addView(text("항목 버튼", 18, ink, true), match());
+        Switch edit = toggle("연필 (수정)", Store.wantsEdit(this)), delete = toggle("휴지통 (삭제)", Store.wantsDelete(this));
+        p.addView(edit, margins(0, 10, 0, 0));
+        p.addView(delete, match());
+        p.addView(text("버튼을 꺼도 스와이프로 수정하고 삭제할 수 있어요. 스와이프에 없는 동작의 버튼은 계속 보여요.", 13, soft, false), margins(0, 8, 0, 0));
+        window(p, () -> Store.setButtons(this, edit.isChecked(), delete.isChecked()));
+    }
+
+    private Switch toggle(String name, boolean on) {
+        Switch s = new Switch(this);
+        s.setText(name);
+        s.setTextSize(16);
+        s.setTextColor(ink);
+        s.setMinHeight(dp(48));
+        LayerDrawable thumb = new LayerDrawable(new Drawable[]{pill(onAccent, ground, 22, 22)});
+        thumb.setLayerInset(0, dp(3), dp(3), dp(3), dp(3));
+        s.setThumbDrawable(thumb);
+        s.setTrackDrawable(pill(accent, soft, 50, 28));
+        s.setChecked(on);
+        return s;
+    }
+
+    /** A rounded shape with one color for on and one for off. */
+    private Drawable pill(int on, int off, int width, int height) {
+        GradientDrawable d = round(on, dp(height / 2f), 0, 0);
+        d.setColor(new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{on, off}));
+        d.setSize(dp(width), dp(height));
+        return d;
     }
 
     // ---- gestures ----
@@ -165,7 +228,7 @@ public class MenuActivity extends ScreenActivity {
         buttons.addView(cancel, wrap());
         buttons.addView(ok, wrap());
         panel.addView(buttons, margins(0, 14, 0, 0));
-        w.setContentView(panel);
+        w.setContentView(font(panel));
         w.show();
     }
 
@@ -235,11 +298,11 @@ public class MenuActivity extends ScreenActivity {
     private void askHow(JSONObject file, int items) {
         if (isFinishing() || isDestroyed()) return;
         int docs = file.optJSONArray("docs").length();
-        new AlertDialog.Builder(this).setTitle("문서 " + docs + "개, 항목 " + items + "개")
+        danger(new AlertDialog.Builder(this).setTitle("문서 " + docs + "개, 항목 " + items + "개")
                 .setMessage("합치기: 지금 있는 문서에 파일의 내용을 더해요.\n\n바꾸기: 지금 있는 문서를 모두 지우고 파일의 내용만 남겨요. 되돌릴 수 없어요.")
                 .setPositiveButton("합치기", (d, w) -> take(file, false))
                 .setNegativeButton("바꾸기", (d, w) -> take(file, true))
-                .setNeutralButton("취소", null).show();
+                .setNeutralButton("취소", null).show(), AlertDialog.BUTTON_NEGATIVE);
     }
 
     private void take(JSONObject file, boolean replace) {

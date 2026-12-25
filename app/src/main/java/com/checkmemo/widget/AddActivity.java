@@ -252,7 +252,7 @@ public class AddActivity extends MemoActivity {
         buttons.addView(ok, wrap());
         p.addView(buttons, margins(0, 10, 0, 0));
         paint.run();
-        w.setContentView(p);
+        w.setContentView(font(p));
         w.show();
     }
 

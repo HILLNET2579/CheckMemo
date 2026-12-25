@@ -1,7 +1,6 @@
 package com.checkmemo.widget;
 
 import android.content.Intent;
-import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -11,6 +10,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -93,7 +93,7 @@ public class DocActivity extends ScreenActivity {
     private View name(String name) {
         if (typingId == NAME) {
             typing = typingField(name, 22);
-            typing.setTypeface(Typeface.DEFAULT_BOLD);
+            typing.setTypeface(bold);
             typing.setMaxLines(1);
             typing.setFilters(new InputFilter[]{new InputFilter.LengthFilter(DocPickActivity.NAME_MAX)});
             return typing;
@@ -122,8 +122,9 @@ public class DocActivity extends ScreenActivity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(2), dp(4), dp(4), dp(4));
         row.setBackground(round(box, dp(12), 0, 0));
-        ImageView handle = control(R.drawable.ic_more, "순서 바꾸기, " + words);
+        ImageView handle = control(R.drawable.ic_grip, "순서 바꾸기, " + words);
         handle.setColorFilter(soft);
+        handle.setLayoutParams(new LinearLayout.LayoutParams(dp(38), dp(44)));
         row.addView(handle);
 
         LocalDate due = DDay.due(it), today = LocalDate.now();
@@ -134,17 +135,22 @@ public class DocActivity extends ScreenActivity {
             TextView mark = tag(word != null ? word : on ? "✓" : " ", on);
             if (word == null && !on) mark.setBackground(round(box, dp(6), dp(2), soft));
             mark.setMinWidth(dp(word != null ? 44 : 26));
-            mark.setContentDescription(words + ", " + (word != null ? word : on ? "체크됨" : "체크 안 됨"));
-            mark.setOnClickListener(v -> run("toggle", id));
-            row.addView(mark, end(10));
+            // The box is small, but the place to touch it is not
+            FrameLayout touch = new FrameLayout(this);
+            touch.setMinimumWidth(dp(44));
+            touch.setMinimumHeight(dp(44));
+            touch.addView(mark, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+            touch.setContentDescription(words + ", " + (word != null ? word : on ? "체크됨" : "체크 안 됨"));
+            touch.setOnClickListener(v -> run("toggle", id));
+            row.addView(press(touch, 10), end(word != null ? 10 : 4));
         } else if (day != null) {
-            row.addView(text(day, 15, soft, true), end(8));
+            row.addView(text(day, 16, soft, true), end(8));
         }
         if (id == typingId) {
-            typing = typingField(words, 15);
+            typing = typingField(words, 16);
             row.addView(typing, weight());
         } else {
-            TextView text = text(words, 15, on ? soft : ink, false);
+            TextView text = text(words, 16, on ? soft : ink, false);
             text.setMinHeight(dp(44));
             text.setGravity(Gravity.CENTER_VERTICAL);
             text.setOnClickListener(v -> type(id));
@@ -155,8 +161,8 @@ public class DocActivity extends ScreenActivity {
         ImageView pencil = control(R.drawable.ic_edit, "수정, " + words), delete = control(R.drawable.ic_trash, "삭제, " + words);
         pencil.setOnClickListener(v -> input(id));
         delete.setOnClickListener(v -> run("remove", id));
-        row.addView(pencil);
-        row.addView(delete);
+        if (Store.showsEdit(this)) row.addView(pencil);
+        if (Store.showsDelete(this)) row.addView(delete);
         rows.addRow(row, handle);
     }
 
@@ -223,8 +229,10 @@ public class DocActivity extends ScreenActivity {
 
     private ImageView control(int drawable, String description) {
         ImageView v = icon(drawable, description);
-        v.setPadding(dp(10), dp(12), dp(10), dp(12));
-        v.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(44)));
+        v.setPadding(dp(11), dp(11), dp(11), dp(11));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(44), dp(44));
+        p.setMarginStart(dp(4));
+        v.setLayoutParams(p);
         return v;
     }
 

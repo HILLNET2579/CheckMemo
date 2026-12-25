@@ -4,11 +4,13 @@ import android.app.Activity;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
@@ -19,11 +21,31 @@ import android.widget.TextView;
 abstract class MemoActivity extends Activity {
 
     int ground, ink, soft, box, accent, onAccent, track, error;
+    Typeface regular, bold;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        regular = getResources().getFont(R.font.pretendard_regular);
+        bold = getResources().getFont(R.font.pretendard_bold);
         loadColors();
+    }
+
+    @Override
+    public void setContentView(View v) {
+        super.setContentView(font(v));
+    }
+
+    /** Gives all words in a view the font of the app, also those in the windows of the system. */
+    <V extends View> V font(V v) {
+        if (v instanceof TextView) {
+            TextView t = (TextView) v;
+            t.setTypeface(t.getTypeface() != null && t.getTypeface().getWeight() >= 500 ? bold : regular);
+        } else if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) font(g.getChildAt(i));
+        }
+        return v;
     }
 
     void loadColors() {
@@ -61,37 +83,43 @@ abstract class MemoActivity extends Activity {
         return g;
     }
 
-    TextView text(String s, float sp, int color, boolean bold) {
+    /** Shows a touch on a view, within its rounded corners. */
+    <V extends View> V press(V v, float radius) {
+        v.setForeground(new RippleDrawable(ColorStateList.valueOf(withAlpha(ink, 0.14f)), null, round(0xFFFFFFFF, dp(radius), 0, 0)));
+        return v;
+    }
+
+    TextView text(String s, float sp, int color, boolean strong) {
         TextView v = new TextView(this);
         v.setText(s);
         v.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         v.setTextColor(color);
-        if (bold) v.setTypeface(Typeface.DEFAULT_BOLD);
+        v.setTypeface(strong ? bold : regular);
         return v;
     }
 
     TextView label(String s) {
-        return text(s, 12, soft, false);
+        return text(s, 13, soft, false);
     }
 
     TextView choice(String s, float sp) {
         TextView v = text(s, sp, ink, false);
         v.setGravity(Gravity.CENTER);
-        v.setMinHeight(dp(38));
+        v.setMinHeight(dp(44));
         v.setPadding(dp(6), dp(6), dp(6), dp(6));
         v.setMaxLines(1);
-        return v;
+        return press(v, 10);
     }
 
     void paintChoice(TextView v, boolean on, boolean inSegment) {
         if (on) {
             v.setBackground(round(accent, dp(inSegment ? 9 : 10), 0, 0));
             v.setTextColor(onAccent);
-            v.setTypeface(Typeface.DEFAULT_BOLD);
+            v.setTypeface(bold);
         } else {
             v.setBackground(inSegment ? null : round(ground, dp(10), dp(1), track));
             v.setTextColor(ink);
-            v.setTypeface(Typeface.DEFAULT);
+            v.setTypeface(regular);
         }
         v.setSelected(on);
     }
@@ -126,12 +154,12 @@ abstract class MemoActivity extends Activity {
     }
 
     TextView button(String s, int color) {
-        TextView v = text(s, 15, color, true);
+        TextView v = text(s, 16, color, true);
         v.setGravity(Gravity.CENTER);
         v.setMinHeight(dp(44));
         v.setMinWidth(dp(64));
         v.setPadding(dp(12), 0, dp(12), 0);
-        return v;
+        return press(v, 12);
     }
 
     static int withAlpha(int color, float a) {

@@ -13,7 +13,7 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** The app's first screen: the documents. Everything else is in the menu, and the widget button is at the bottom. */
+/** The app's first screen: the documents. Everything else is in the settings, and the widget button is at the bottom. */
 public class MainActivity extends ScreenActivity {
 
     @Override
@@ -24,7 +24,7 @@ public class MainActivity extends ScreenActivity {
 
     @Override
     void show() {
-        View menu = icon(R.drawable.ic_menu, "설정");
+        View menu = icon(R.drawable.ic_gear, "설정");
         menu.setOnClickListener(v -> startActivity(new Intent(this, MenuActivity.class)));
 
         JSONArray docs = State.docs(Store.load(this));
@@ -44,7 +44,9 @@ public class MainActivity extends ScreenActivity {
         create.setOnClickListener(v -> askName("새 문서", "", "만들기", this::create));
         list.addView(create, margins(0, 8, 0, 0));
 
-        setScreen(bar(null, title("문서"), menu), list, bigButton("홈 화면에 위젯 추가", v -> pin()));
+        TextView title = title("문서");
+        title.setTextSize(30);
+        setScreen(bar(null, title, menu), list, bigButton("홈 화면에 위젯 추가", v -> pin()));
     }
 
     private LinearLayout docRow(JSONObject d, boolean canDelete) {
@@ -55,12 +57,13 @@ public class MainActivity extends ScreenActivity {
         row.setPadding(dp(16), dp(6), dp(4), dp(6));
         row.setBackground(round(box, dp(12), 0, 0));
         row.setOnClickListener(v -> edit(id));
-        row.addView(text(name, 16, ink, true), weight());
-        row.addView(text(State.items(d).length() + "개", 13, soft, false), wrap());
+        press(row, 12);
+        row.addView(text(name, 17, ink, true), weight());
+        row.addView(text(State.items(d).length() + "개", 15, soft, false), wrap());
         View more = icon(R.drawable.ic_more, name + " 관리");
         more.setOnClickListener(v -> {
-            if (canDelete) popup(v, new String[]{"수정", "삭제"}, new Runnable[]{() -> edit(id), () -> delete(d)});
-            else popup(v, new String[]{"수정"}, new Runnable[]{() -> edit(id)});
+            if (canDelete) popup(v, new String[]{"수정", "삭제"}, new int[]{R.drawable.ic_edit, R.drawable.ic_trash}, new Runnable[]{() -> edit(id), () -> delete(d)});
+            else popup(v, new String[]{"수정"}, new int[]{R.drawable.ic_edit}, new Runnable[]{() -> edit(id)});
         });
         row.addView(more);
         return row;
@@ -79,12 +82,12 @@ public class MainActivity extends ScreenActivity {
 
     private void delete(JSONObject d) {
         long id = d.optLong("id");
-        new AlertDialog.Builder(this).setTitle("'" + d.optString("name") + "' 문서를 삭제할까요?")
+        danger(new AlertDialog.Builder(this).setTitle("'" + d.optString("name") + "' 문서를 삭제할까요?")
                 .setMessage("안에 있는 항목 " + State.items(d).length() + "개도 함께 삭제되며, 되돌릴 수 없어요.")
                 .setNegativeButton("취소", null)
                 .setPositiveButton("삭제", (x, w) -> {
                     if (Store.edit(this, s -> State.deleteDoc(s, id, System.currentTimeMillis()))) MemoWidget.updateAll(this);
-                }).show();
+                }).show(), AlertDialog.BUTTON_POSITIVE);
     }
 
     private void pin() {

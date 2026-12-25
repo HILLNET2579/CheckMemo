@@ -141,6 +141,33 @@ final class Store {
         prefs(ctx).edit().putInt("holdMs", ms).apply();
     }
 
+    // ---- the buttons of an item in the app ----
+
+    /** A hidden button comes back when no swipe does its work, so that there is always a way. */
+    static boolean shown(boolean wanted, int left, int right, int action) {
+        return wanted || left != action && right != action;
+    }
+
+    static boolean showsEdit(Context ctx) {
+        return shown(wantsEdit(ctx), swipe(ctx, true), swipe(ctx, false), SWIPE_EDIT);
+    }
+
+    static boolean showsDelete(Context ctx) {
+        return shown(wantsDelete(ctx), swipe(ctx, true), swipe(ctx, false), SWIPE_DELETE);
+    }
+
+    static boolean wantsEdit(Context ctx) {
+        return prefs(ctx).getBoolean("editButton", true);
+    }
+
+    static boolean wantsDelete(Context ctx) {
+        return prefs(ctx).getBoolean("deleteButton", true);
+    }
+
+    static void setButtons(Context ctx, boolean edit, boolean delete) {
+        prefs(ctx).edit().putBoolean("editButton", edit).putBoolean("deleteButton", delete).apply();
+    }
+
     // ---- whether the advanced part of the input window was left open ----
 
     static boolean advanced(Context ctx) {

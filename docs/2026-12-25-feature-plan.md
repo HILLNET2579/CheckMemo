@@ -92,6 +92,13 @@
 - [x] 배경을 어둡게, 각 메뉴를 밝게
 - [x] 문서 이름은 입력창 없이 그 자리에서 수정
 
+## 작업 4-5: 애플 디자인 지침 반영 (추가 요청)
+- [x] 아이콘을 같은 굵기의 선 모양으로 통일. SF Symbols는 애플 플랫폼 전용이라 직접 그림
+- [x] 설정은 톱니바퀴, 순서 변경은 가는 세 줄, 문서 메뉴는 ⋯ (4-3의 ☰, ⋮를 대신함)
+- [x] 버튼 영역 44dp, 누름 표시, 삭제는 빨간색, 설정은 묶음 목록
+- [x] 설정의 항목 버튼: 연필과 휴지통을 각각 숨김. 스와이프에 없는 동작의 버튼은 숨기지 않음
+- [x] 앱 글꼴은 Pretendard. 위젯은 앱 글꼴을 쓸 수 없어 시스템 글꼴
+
 ## 작업 5: 구글 드라이브 동기화 (배포 전 마지막 단계)
 - 파일: `Merge.java`, `MergeTest.java`, `DriveClient.java`, `SyncWorker.java` 생성, `MainActivity.java`, `AndroidManifest.xml`(INTERNET), `app/build.gradle` 수정
 - **직접 하실 일:** Google Cloud 프로젝트에서 Drive API를 켜고, 패키지명과 서명 SHA-1로 Android OAuth 클라이언트를 만든다. 디버그와 배포 서명을 각각 등록해야 하므로 고정된 배포 키를 먼저 정한다.

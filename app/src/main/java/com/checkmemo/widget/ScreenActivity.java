@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -67,7 +68,7 @@ abstract class ScreenActivity extends MemoActivity {
     void setScreen(View bar, View list, View bottom) {
         int y = scroll == null ? 0 : scroll.getScrollY();
         LinearLayout in = column();
-        in.setPadding(dp(20), dp(8), dp(20), dp(16));
+        in.setPadding(dp(16), dp(8), dp(16), dp(16));
         in.addView(bar, match());
         scroll = new ScrollView(this);
         scroll.addView(list, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -94,21 +95,27 @@ abstract class ScreenActivity extends MemoActivity {
         FrameLayout pad = new FrameLayout(this);
         pad.setPadding(dp(20), dp(12), dp(20), 0);
         pad.addView(field);
-        new AlertDialog.Builder(this).setTitle(title).setView(pad).setNegativeButton("취소", null)
+        font(new AlertDialog.Builder(this).setTitle(title).setView(pad).setNegativeButton("취소", null)
                 .setPositiveButton(ok, (x, w) -> {
                     String to = field.getText().toString();
                     if (to.trim().isEmpty()) toast("이름을 입력하세요");
                     else then.accept(to);
-                }).show();
+                }).show().getWindow().getDecorView());
         field.requestFocus();
+    }
+
+    /** Marks the button of a window that removes something. */
+    void danger(AlertDialog d, int button) {
+        d.getButton(button).setTextColor(error);
+        font(d.getWindow().getDecorView());
     }
 
     void toast(String s) {
         Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
     }
 
-    /** A small rounded menu that opens from the upper right corner of its button. */
-    void popup(View anchor, String[] names, Runnable[] actions) {
+    /** A small rounded menu that opens from the upper right corner of its button. The trash icon makes an entry red. */
+    void popup(View anchor, String[] names, int[] icons, Runnable[] actions) {
         LinearLayout p = column();
         p.setPadding(0, dp(8), 0, dp(8));
         p.setBackground(round(ground, dp(24), dp(1), box));
@@ -116,9 +123,14 @@ abstract class ScreenActivity extends MemoActivity {
         PopupWindow w = new PopupWindow(p, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
         for (int i = 0; i < names.length; i++) {
             Runnable action = actions[i];
-            TextView t = text(names[i], 16, ink, false);
+            int color = icons[i] == R.drawable.ic_trash ? error : ink;
+            TextView t = text(names[i], 17, color, false);
+            Drawable icon = getDrawable(icons[i]).mutate();
+            icon.setTint(color);
+            icon.setBounds(0, 0, dp(22), dp(22));
+            t.setCompoundDrawablesRelative(null, null, icon, null);
             t.setGravity(Gravity.CENTER_VERTICAL);
-            t.setMinWidth(dp(176));
+            t.setMinWidth(dp(200));
             t.setMinHeight(dp(50));
             t.setPadding(dp(24), 0, dp(24), 0);
             t.setBackground(new RippleDrawable(ColorStateList.valueOf(track), null, new ColorDrawable(0xFFFFFFFF)));
@@ -164,14 +176,17 @@ abstract class ScreenActivity extends MemoActivity {
         v.setPadding(dp(12), dp(12), dp(12), dp(12));
         v.setContentDescription(description);
         v.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48)));
-        return v;
+        return press(v, 24);
     }
 
     TextView bigButton(String s, View.OnClickListener tap) {
         TextView b = button(s, onAccent);
+        b.setTextSize(17);
         b.setMinHeight(dp(52));
         b.setBackground(round(accent, dp(26), 0, 0));
         b.setOnClickListener(tap);
+        // The words of the button are the opposite of the ink, and so is the touch
+        b.setForeground(new RippleDrawable(ColorStateList.valueOf(withAlpha(onAccent, 0.24f)), null, round(0xFFFFFFFF, dp(26), 0, 0)));
         return b;
     }
 }
