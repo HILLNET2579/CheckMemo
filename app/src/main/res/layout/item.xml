@@ -9,6 +9,22 @@
     android:paddingTop="4dp"
     android:paddingBottom="4dp">
 
+    <TextView
+        android:id="@+id/dday_left"
+        android:layout_width="wrap_content"
+        android:layout_height="26dp"
+        android:layout_marginEnd="10dp"
+        android:background="@drawable/tag_off_t0"
+        android:gravity="center"
+        android:maxLines="1"
+        android:minWidth="44dp"
+        android:paddingStart="7dp"
+        android:paddingEnd="7dp"
+        android:textColor="@color/t0_ink"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
     <FrameLayout
         android:id="@+id/mark"
         android:layout_width="wrap_content"
@@ -53,13 +69,18 @@
         android:textSize="15sp" />
 
     <TextView
-        android:id="@+id/dday"
+        android:id="@+id/dday_right"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
+        android:layout_height="26dp"
+        android:layout_marginStart="10dp"
+        android:background="@drawable/tag_off_t0"
+        android:gravity="center"
         android:maxLines="1"
-        android:textColor="@color/t0_soft"
-        android:textSize="13sp"
+        android:minWidth="44dp"
+        android:paddingStart="7dp"
+        android:paddingEnd="7dp"
+        android:textColor="@color/t0_ink"
+        android:textSize="12sp"
         android:textStyle="bold"
         android:visibility="gone" />
 </LinearLayout>

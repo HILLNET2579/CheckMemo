@@ -40,6 +40,28 @@ final class Palette {
         return t.matches("[0-9a-fA-F]{6}") ? 0xFF000000 | Integer.parseInt(t, 16) : null;
     }
 
+    /** The colors to pick from: a row of grays, then one column for each hue, from light to dark. */
+    static int[][] swatches() {
+        int[] hues = {0, 25, 45, 70, 130, 170, 200, 220, 270, 320};
+        float[][] tones = {{0.15f, 1}, {0.35f, 1}, {0.65f, 1}, {1, 1}, {1, 0.75f}, {1, 0.5f}, {1, 0.28f}};
+        int[][] rows = new int[tones.length + 1][hues.length];
+        for (int i = 0; i < hues.length; i++) {
+            rows[0][i] = mix(WHITE, 0xFF000000, i / (hues.length - 1f));
+            for (int k = 0; k < tones.length; k++) rows[k + 1][i] = hsv(hues[i], tones[k][0], tones[k][1]);
+        }
+        return rows;
+    }
+
+    private static int hsv(int hue, float saturation, float value) {
+        int out = 0xFF;
+        for (int n = 5; n >= 1; n -= 2) {
+            float k = (n + hue / 60f) % 6;
+            float part = Math.max(0, Math.min(1, Math.min(k, 4 - k)));
+            out = out << 8 | Math.round(255 * value * (1 - saturation * part));
+        }
+        return out;
+    }
+
     static String hex(int color) {
         return String.format("#%06X", color & 0xFFFFFF);
     }

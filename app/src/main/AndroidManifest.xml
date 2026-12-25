@@ -20,6 +20,15 @@
         </activity>
 
         <activity
+            android:name=".DocActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".SyncActivity"
+            android:exported="false"
+            android:theme="@style/MemoDialog" />
+
+        <activity
             android:name=".AddActivity"
             android:exported="false"
             android:excludeFromRecents="true"

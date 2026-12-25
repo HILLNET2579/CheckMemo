@@ -167,9 +167,17 @@ public class MemoWidget extends AppWidgetProvider {
         r.setTextViewText(R.id.text, text);
         LocalDate due = DDay.due(it), today = LocalDate.now();
         String dday = due == null ? "" : DDay.label(due, today);
-        r.setViewVisibility(R.id.dday, due == null ? View.GONE : View.VISIBLE);
-        r.setTextViewText(R.id.dday, dday);
-        t.color(r, R.id.dday, "setTextColor", today.equals(due) ? Th.INK : Th.SOFT);
+        // in a box: on the right of a check item, on the left of a plain memo
+        int show = State.isCheck(it) ? R.id.dday_right : R.id.dday_left;
+        r.setViewVisibility(R.id.dday_left, View.GONE);
+        r.setViewVisibility(R.id.dday_right, View.GONE);
+        if (due != null) {
+            boolean now = today.equals(due);
+            r.setViewVisibility(show, View.VISIBLE);
+            r.setTextViewText(show, dday);
+            t.background(r, show, now ? Th.TAG_ON : Th.TAG_OFF, now ? Th.ACCENT : Th.TRACK);
+            t.color(r, show, "setTextColor", now ? Th.ON_ACCENT : Th.INK);
+        }
         if (!State.isCheck(it)) {
             r.setViewVisibility(R.id.mark, View.GONE);
             t.color(r, R.id.text, "setTextColor", Th.INK);

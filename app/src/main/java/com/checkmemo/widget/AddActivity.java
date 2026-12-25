@@ -1,12 +1,15 @@
 package com.checkmemo.widget;
 
 import android.app.DatePickerDialog;
+import android.app.Dialog;
+import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -35,8 +38,8 @@ public class AddActivity extends MemoActivity {
 
     private TextView segMemo, segCheck, styleBox, styleYesNo, styleCustom, contentError;
     private LocalDate due;
-    private boolean autoDelete;
-    private TextView dueChoice, dueClear, autoChoice;
+    private boolean autoDelete, advanced;
+    private TextView advancedToggle, dayRow;
     private EditText content, onField, offField;
     private View checkSection, customSection;
 
@@ -138,18 +141,24 @@ public class AddActivity extends MemoActivity {
             due = DDay.due(item);
             autoDelete = item.optBoolean("autoDelete");
         }
-        panel.addView(label("D-day"), margins(0, 14, 0, 6));
-        LinearLayout day = new LinearLayout(this);
-        dueChoice = choice("", 13);
-        dueClear = choice("날짜 지우기", 13);
-        dueChoice.setOnClickListener(x -> pickDate());
-        dueClear.setOnClickListener(x -> { due = null; refresh(); });
-        day.addView(dueChoice, weight());
-        day.addView(dueClear, weightGap());
-        panel.addView(day, match());
-        autoChoice = choice("", 13);
-        autoChoice.setOnClickListener(x -> { autoDelete = !autoDelete; refresh(); });
-        panel.addView(autoChoice, margins(0, 8, 0, 0));
+        advanced = Store.advanced(this);
+        advancedToggle = button("", soft);
+        advancedToggle.setTextSize(14);
+        advancedToggle.setGravity(Gravity.CENTER_VERTICAL);
+        advancedToggle.setPadding(0, 0, 0, 0);
+        advancedToggle.setOnClickListener(x -> {
+            advanced = !advanced;
+            Store.setAdvanced(this, advanced);
+            refresh();
+        });
+        panel.addView(advancedToggle, margins(0, 8, 0, 0));
+        dayRow = choice("", 14);
+        dayRow.setMinHeight(dp(44));
+        dayRow.setGravity(Gravity.CENTER_VERTICAL);
+        dayRow.setPadding(dp(12), 0, dp(12), 0);
+        dayRow.setBackground(round(box, dp(10), dp(1), track));
+        dayRow.setOnClickListener(x -> openDDay());
+        panel.addView(dayRow, match());
 
         // cancel | add
         LinearLayout buttons = new LinearLayout(this);
@@ -160,7 +169,7 @@ public class AddActivity extends MemoActivity {
         cancel.setOnClickListener(x -> finish());
         ok.setOnClickListener(x -> save());
         buttons.addView(cancel, wrap());
-        buttons.addView(ok, margins(8, 0, 0, 0));
+        buttons.addView(ok, wrap());
         panel.addView(buttons, margins(0, 14, 0, 0));
 
         ScrollView scroll = new ScrollView(this);
@@ -176,23 +185,75 @@ public class AddActivity extends MemoActivity {
         paintChoice(styleBox, style == STYLE_BOX, false);
         paintChoice(styleYesNo, style == STYLE_YESNO, false);
         paintChoice(styleCustom, style == STYLE_CUSTOM, false);
-        dueChoice.setText(due == null ? "날짜 선택" : due + " (" + DDay.label(due, LocalDate.now()) + ")");
-        paintChoice(dueChoice, due != null, false);
-        paintChoice(dueClear, false, false);
-        dueClear.setVisibility(due == null ? View.GONE : View.VISIBLE);
-        autoChoice.setText(autoDelete ? "✓ 목표일 다음 날 자동 삭제" : "목표일 다음 날 자동 삭제");
-        paintChoice(autoChoice, autoDelete, false);
-        autoChoice.setVisibility(due == null ? View.GONE : View.VISIBLE);
+        String day = due == null ? "" : DDay.label(due, LocalDate.now());
+        advancedToggle.setText((advanced ? "고급 ▴" : "고급 ▾") + (advanced || due == null ? "" : "   " + day));
+        dayRow.setText(due == null ? "D-day   설정 안 함  ›" : "D-day   " + due + " (" + day + ")" + (autoDelete ? ", 자동 삭제" : "") + "  ›");
+        dayRow.setVisibility(advanced ? View.VISIBLE : View.GONE);
         checkSection.setVisibility(kind == KIND_CHECK ? View.VISIBLE : View.GONE);
         customSection.setVisibility(kind == KIND_CHECK && style == STYLE_CUSTOM ? View.VISIBLE : View.GONE);
     }
 
-    private void pickDate() {
-        LocalDate from = due == null ? LocalDate.now() : due;
-        new DatePickerDialog(this, (v, y, m, d) -> {
-            due = LocalDate.of(y, m + 1, d);
+    /** The D-day window: the date, and whether the item is deleted after it. */
+    private void openDDay() {
+        LocalDate[] date = {due};
+        Dialog w = new Dialog(this, R.style.MemoDialog);
+        LinearLayout p = panel();
+        p.addView(text("D-day", 18, ink, true), margins(0, 0, 0, 12));
+        TextView pick = choice("", 14);
+        pick.setMinHeight(dp(44));
+        TextView clear = choice("날짜 지우기", 14);
+        clear.setMinHeight(dp(44));
+        CheckBox auto = new CheckBox(this);
+        auto.setText("목표일 다음 날 자동 삭제");
+        auto.setTextColor(ink);
+        auto.setButtonTintList(ColorStateList.valueOf(accent));
+        auto.setChecked(autoDelete);
+        Runnable paint = () -> {
+            pick.setText(date[0] == null ? "날짜 선택" : date[0] + " (" + DDay.label(date[0], LocalDate.now()) + ")");
+            paintChoice(pick, date[0] != null, false);
+            paintChoice(clear, false, false);
+            clear.setVisibility(date[0] == null ? View.GONE : View.VISIBLE);
+            auto.setEnabled(date[0] != null);
+            auto.setAlpha(date[0] != null ? 1 : 0.4f);
+        };
+        pick.setOnClickListener(x -> {
+            LocalDate from = date[0] == null ? LocalDate.now() : date[0];
+            new DatePickerDialog(this, (v, y, m, d) -> {
+                date[0] = LocalDate.of(y, m + 1, d);
+                paint.run();
+            }, from.getYear(), from.getMonthValue() - 1, from.getDayOfMonth()).show();
+        });
+        clear.setOnClickListener(x -> {
+            date[0] = null;
+            auto.setChecked(false);
+            paint.run();
+        });
+        LinearLayout day = new LinearLayout(this);
+        day.addView(pick, weight());
+        day.addView(clear, weightGap());
+        p.addView(day, match());
+        p.addView(auto, margins(0, 10, 0, 0));
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setGravity(Gravity.END);
+        TextView cancel = button("취소", soft), ok = button("확인", ink);
+        cancel.setOnClickListener(x -> w.dismiss());
+        ok.setOnClickListener(x -> {
+            if (date[0] != null && auto.isChecked() && date[0].isBefore(LocalDate.now())) {
+                Toast.makeText(this, "이미 지난 날짜에는 자동 삭제를 쓸 수 없어요", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            due = date[0];
+            autoDelete = due != null && auto.isChecked();
             refresh();
-        }, from.getYear(), from.getMonthValue() - 1, from.getDayOfMonth()).show();
+            w.dismiss();
+        });
+        buttons.addView(cancel, wrap());
+        buttons.addView(ok, wrap());
+        p.addView(buttons, margins(0, 10, 0, 0));
+        paint.run();
+        w.setContentView(p);
+        w.show();
     }
 
     private void save() {
@@ -200,10 +261,6 @@ public class AddActivity extends MemoActivity {
         if (text.isEmpty()) {
             contentError.setVisibility(View.VISIBLE);
             content.requestFocus();
-            return;
-        }
-        if (due != null && autoDelete && due.isBefore(LocalDate.now())) {
-            Toast.makeText(this, "이미 지난 날짜에는 자동 삭제를 쓸 수 없어요", Toast.LENGTH_SHORT).show();
             return;
         }
         String date = due == null ? null : due.toString();

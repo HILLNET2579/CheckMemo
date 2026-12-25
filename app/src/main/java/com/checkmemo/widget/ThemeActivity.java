@@ -1,7 +1,5 @@
 package com.checkmemo.widget;
 
-import android.content.res.ColorStateList;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -11,7 +9,6 @@ import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.SeekBar;
 import android.widget.TextView;
 
 import org.json.JSONObject;
@@ -21,16 +18,14 @@ public class ThemeActivity extends MemoActivity {
 
     private static final String[] ROLES = {"배경", "글자", "강조"};
     private static final String[] KEYS = {"ground", "ink", "accent"};
-    private static final int[] BAR_MAX = {360, 100, 100};
 
     private int theme, role;
     private final int[] colors = new int[3];
-    private final float[] hsv = new float[3];
     private boolean filling;
 
     private final TextView[] themes = new TextView[Th.NAMES.length + 1];
     private final TextView[] roles = new TextView[3];
-    private final SeekBar[] bars = new SeekBar[3];
+    private TextView[][] cells;
     private EditText hex;
     private TextView warning, sampleTitle, sampleAccent, sampleText, sampleDay;
     private LinearLayout editor, sample;
@@ -74,23 +69,23 @@ public class ThemeActivity extends MemoActivity {
         }
         editor.addView(label("바꿀 색"), margins(0, 14, 0, 6));
         editor.addView(which, match());
-        String[] names = {"색상", "채도", "밝기"};
-        for (int i = 0; i < 3; i++) {
-            bars[i] = new SeekBar(this);
-            bars[i].setMax(BAR_MAX[i]);
-            bars[i].setContentDescription(names[i]);
-            bars[i].setProgressTintList(ColorStateList.valueOf(accent));
-            bars[i].setThumbTintList(ColorStateList.valueOf(accent));
-            bars[i].setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-                public void onProgressChanged(SeekBar b, int p, boolean byUser) { if (byUser) slide(); }
-                public void onStartTrackingTouch(SeekBar b) {}
-                public void onStopTrackingTouch(SeekBar b) {}
-            });
+        int[][] swatches = Palette.swatches();
+        cells = new TextView[swatches.length][swatches[0].length];
+        for (int i = 0; i < swatches.length; i++) {
             LinearLayout line = new LinearLayout(this);
-            line.setGravity(Gravity.CENTER_VERTICAL);
-            line.addView(label(names[i]), wrap());
-            line.addView(bars[i], weight());
-            editor.addView(line, margins(0, 10, 0, 0));
+            for (int k = 0; k < swatches[i].length; k++) {
+                int color = swatches[i][k];
+                TextView cell = text("", 14, Palette.derive(color, color, color).onAccent, true);
+                cell.setGravity(Gravity.CENTER);
+                cell.setBackground(round(color, dp(6), dp(1), track));
+                cell.setContentDescription(Palette.hex(color));
+                cell.setOnClickListener(v -> pick(color));
+                cells[i][k] = cell;
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(30), 1f);
+                p.setMargins(dp(1), dp(1), dp(1), dp(1));
+                line.addView(cell, p);
+            }
+            editor.addView(line, margins(0, i == 0 ? 10 : 0, 0, 0));
         }
         hex = field("#RRGGBB", 7);
         hex.addTextChangedListener(new TextWatcher() {
@@ -136,11 +131,9 @@ public class ThemeActivity extends MemoActivity {
         refresh();
     }
 
-    private void slide() {
-        for (int i = 0; i < 3; i++) hsv[i] = i == 0 ? bars[i].getProgress() : bars[i].getProgress() / 100f;
-        colors[role] = Color.HSVToColor(hsv);
-        fillHex();
-        refresh();
+    private void pick(int color) {
+        colors[role] = color;
+        show();
     }
 
     private void typed(String text) {
@@ -150,20 +143,13 @@ public class ThemeActivity extends MemoActivity {
             return;
         }
         colors[role] = c;
-        fillBars();
         refresh();
     }
 
-    /** Puts the color of the chosen role into the bars and the field. */
+    /** Puts the color of the chosen role into the field. */
     private void show() {
-        fillBars();
         fillHex();
         refresh();
-    }
-
-    private void fillBars() {
-        Color.colorToHSV(colors[role], hsv);
-        for (int i = 0; i < 3; i++) bars[i].setProgress(Math.round(i == 0 ? hsv[i] : hsv[i] * 100));
     }
 
     private void fillHex() {
@@ -175,6 +161,10 @@ public class ThemeActivity extends MemoActivity {
     private void refresh() {
         for (int i = 0; i < themes.length; i++) paintChoice(themes[i], i == theme, false);
         for (int i = 0; i < 3; i++) paintChoice(roles[i], i == role, false);
+        int[][] swatches = Palette.swatches();
+        for (int i = 0; i < cells.length; i++) {
+            for (int k = 0; k < cells[i].length; k++) cells[i][k].setText(swatches[i][k] == colors[role] ? "✓" : "");
+        }
         editor.setVisibility(theme == Palette.CUSTOM ? View.VISIBLE : View.GONE);
         hex.setTextColor(ink);
         Palette p = Palette.derive(colors[0], colors[1], colors[2]);

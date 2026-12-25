@@ -48,4 +48,20 @@ public class PaletteTest {
         assertNull(Palette.of(s));
         assertNull(Palette.of(new JSONObject().put("theme", Palette.CUSTOM)));
     }
+
+    @Test
+    public void swatchesRunFromWhiteToBlackAndCoverTheHues() {
+        int[][] rows = Palette.swatches();
+        assertEquals(WHITE, rows[0][0]);
+        assertEquals(0xFF000000, rows[0][rows[0].length - 1]);
+        java.util.Set<Integer> all = new java.util.HashSet<>();
+        for (int[] row : rows) {
+            assertEquals(rows[0].length, row.length);
+            for (int c : row) assertTrue(Palette.hex(c), all.add(c));
+        }
+        // the middle row holds the pure colors, starting with red
+        assertEquals(0xFFFF0000, rows[4][0]);
+        // from light to dark
+        assertTrue(Palette.contrast(rows[1][0], WHITE) < Palette.contrast(rows[6][0], WHITE));
+    }
 }
