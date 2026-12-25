@@ -84,6 +84,12 @@ public class MemoWidget extends AppWidgetProvider {
                 .putExtra(EXTRA_WIDGET, widgetId).putExtra(EXTRA_DOC, docId);
     }
 
+    /** Opens the app as its icon does. */
+    private static Intent app(Context ctx) {
+        return new Intent(ctx, MainActivity.class).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
     private static PendingIntent window(Context ctx, Class<?> to, int widgetId, long docId) {
         Intent i = intent(ctx, to, "open", widgetId, docId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         return PendingIntent.getActivity(ctx, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -110,6 +116,10 @@ public class MemoWidget extends AppWidgetProvider {
         t.background(v, android.R.id.background, Th.ROOT, Th.GROUND);
         t.color(v, R.id.title, "setTextColor", Th.INK);
         t.color(v, R.id.empty, "setTextColor", Th.SOFT);
+
+        // the empty places open the app; a plain memo does not answer to a tap
+        v.setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(ctx, 0, app(ctx),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
 
         // the title is the document's name; it opens the list of documents
         String name = doc.optString("name");
