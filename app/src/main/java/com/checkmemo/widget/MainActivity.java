@@ -3,6 +3,7 @@ package com.checkmemo.widget;
 import android.app.AlertDialog;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
+import android.content.Intent;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.EditText;
@@ -15,7 +16,7 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** The app's own screen: place the widget, and rename or delete documents. */
+/** The app's own screen: place the widget, rename or delete documents, and open the theme settings. */
 public class MainActivity extends MemoActivity {
 
     @Override
@@ -47,6 +48,12 @@ public class MainActivity extends MemoActivity {
         root.addView(text("문서", 17, ink, true), margins(0, 32, 0, 4));
         JSONArray docs = State.docs(Store.load(this));
         for (int i = 0; i < docs.length(); i++) root.addView(docRow(docs.optJSONObject(i), docs.length() > 1), margins(0, 8, 0, 0));
+
+        TextView theme = button("테마 설정", ink);
+        theme.setMinHeight(dp(52));
+        theme.setBackground(round(box, dp(12), 0, 0));
+        theme.setOnClickListener(v -> startActivity(new Intent(this, ThemeActivity.class)));
+        root.addView(theme, margins(0, 32, 0, 0));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(ground);

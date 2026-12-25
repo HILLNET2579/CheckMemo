@@ -27,14 +27,14 @@ abstract class MemoActivity extends Activity {
     }
 
     void loadColors() {
-        int t = Th.clamp(Store.load(this).optInt("theme"));
-        ground = getColor(Th.GROUND[t]);
-        ink = getColor(Th.INK[t]);
-        soft = getColor(Th.SOFT[t]);
-        box = getColor(Th.BOX[t]);
-        accent = getColor(Th.ACCENT[t]);
-        onAccent = getColor(Th.ON_ACCENT[t]);
-        track = getColor(Th.TRACK[t]);
+        Th t = new Th(Store.load(this));
+        ground = t.color(this, Th.GROUND);
+        ink = t.color(this, Th.INK);
+        soft = t.color(this, Th.SOFT);
+        box = t.color(this, Th.BOX);
+        accent = t.color(this, Th.ACCENT);
+        onAccent = t.color(this, Th.ON_ACCENT);
+        track = t.color(this, Th.TRACK);
         error = getColor(R.color.error);
     }
 

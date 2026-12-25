@@ -1,8 +1,54 @@
 package com.checkmemo.widget;
 
-/** The 4 themes: drawables and colors by theme index. Night colors come from values-night. */
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.widget.RemoteViews;
+
+import org.json.JSONObject;
+
+/**
+ * The chosen theme. A preset takes its drawables and colors by theme index, and its night colors from values-night.
+ * The custom theme takes the drawables of the first preset and tints them.
+ */
 final class Th {
-    private Th() {}
+    private final int t;
+    private final Palette custom;
+
+    Th(JSONObject state) {
+        custom = Palette.of(state);
+        t = clamp(state.optInt("theme"));
+    }
+
+    String name() {
+        return custom != null ? "커스텀" : NAMES[t];
+    }
+
+    /** A color by its role: one of the color arrays below. */
+    int color(Context ctx, int[] role) {
+        return custom != null ? pick(role) : ctx.getColor(role[t]);
+    }
+
+    /** Sets a color of a widget view with a method that takes a color. */
+    void color(RemoteViews v, int viewId, String method, int[] role) {
+        if (custom != null) v.setInt(viewId, method, pick(role));
+        else v.setColor(viewId, method, role[t]);
+    }
+
+    /** Sets a background of a widget view; role is the color that it is drawn with. */
+    void background(RemoteViews v, int viewId, int[] drawable, int[] role) {
+        v.setInt(viewId, "setBackgroundResource", drawable[t]);
+        v.setColorStateList(viewId, "setBackgroundTintList", custom != null ? ColorStateList.valueOf(pick(role)) : (ColorStateList) null);
+    }
+
+    private int pick(int[] role) {
+        if (role == GROUND) return custom.ground;
+        if (role == INK) return custom.ink;
+        if (role == SOFT) return custom.soft;
+        if (role == BOX) return custom.box;
+        if (role == ACCENT) return custom.accent;
+        if (role == ON_ACCENT) return custom.onAccent;
+        return custom.track;
+    }
 
     static final String[] NAMES = {"아이보리", "화이트", "세이지", "블루"};
 
@@ -23,7 +69,7 @@ final class Th {
     static final int[] ON_ACCENT = {R.color.t0_on_accent, R.color.t1_on_accent, R.color.t2_on_accent, R.color.t3_on_accent};
     static final int[] TRACK = {R.color.t0_track, R.color.t1_track, R.color.t2_track, R.color.t3_track};
 
-    static int clamp(int t) {
+    private static int clamp(int t) {
         return t < 0 || t >= ROOT.length ? 0 : t;
     }
 }

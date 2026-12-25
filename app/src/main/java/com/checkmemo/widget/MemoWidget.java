@@ -46,8 +46,6 @@ public class MemoWidget extends AppWidgetProvider {
             if (op == null) return;
             if (op.equals("edit_mode")) {
                 Store.toggleWidgetEdit(ctx, intent.getIntExtra(EXTRA_WIDGET, 0));
-            } else if (op.equals("theme")) {
-                Store.edit(ctx, s -> s.put("theme", (Th.clamp(s.optInt("theme")) + 1) % Th.ROOT.length) != null);
             } else {
                 long doc = intent.getLongExtra(EXTRA_DOC, -1), id = intent.getLongExtra(EXTRA_ID, 0);
                 Store.edit(ctx, s -> State.apply(s, doc, op, id, System.currentTimeMillis()));
@@ -100,22 +98,18 @@ public class MemoWidget extends AppWidgetProvider {
         return new Intent().putExtra(EXTRA_OP, op).putExtra(EXTRA_ID, id);
     }
 
-    private static void tintIcon(RemoteViews v, int viewId, int colorRes) {
-        v.setColor(viewId, "setColorFilter", colorRes);
-    }
-
     private static RemoteViews build(Context ctx, JSONObject s, int widgetId) {
         JSONObject doc = State.docOrFirst(s, Store.widgetDoc(ctx, widgetId));
         long docId = doc.optLong("id");
-        int t = Th.clamp(s.optInt("theme"));
+        Th t = new Th(s);
         boolean edit = Store.widgetEdit(ctx, widgetId);
         JSONArray items = State.items(doc);
         String pkg = ctx.getPackageName();
 
         RemoteViews v = new RemoteViews(pkg, R.layout.widget);
-        v.setInt(android.R.id.background, "setBackgroundResource", Th.ROOT[t]);
-        v.setColor(R.id.title, "setTextColor", Th.INK[t]);
-        v.setColor(R.id.empty, "setTextColor", Th.SOFT[t]);
+        t.background(v, android.R.id.background, Th.ROOT, Th.GROUND);
+        t.color(v, R.id.title, "setTextColor", Th.INK);
+        t.color(v, R.id.empty, "setTextColor", Th.SOFT);
 
         // the title is the document's name; it opens the list of documents
         String name = doc.optString("name");
@@ -125,21 +119,21 @@ public class MemoWidget extends AppWidgetProvider {
 
         // + opens the input window
         v.setOnClickPendingIntent(R.id.btn_add, window(ctx, AddActivity.class, widgetId, docId));
-        v.setInt(R.id.btn_add, "setBackgroundResource", Th.DISC_ACC[t]);
-        tintIcon(v, R.id.btn_add, Th.ON_ACCENT[t]);
+        t.background(v, R.id.btn_add, Th.DISC_ACC, Th.ACCENT);
+        t.color(v, R.id.btn_add, "setColorFilter", Th.ON_ACCENT);
 
         // pencil: edit mode on/off; in edit mode it is a check, and the theme button shows
         v.setOnClickPendingIntent(R.id.btn_edit, broadcast(ctx, "edit_mode", widgetId, docId));
-        v.setInt(R.id.btn_edit, "setBackgroundResource", edit ? Th.DISC_ACC[t] : Th.DISC_TRK[t]);
+        t.background(v, R.id.btn_edit, edit ? Th.DISC_ACC : Th.DISC_TRK, edit ? Th.ACCENT : Th.TRACK);
         v.setImageViewResource(R.id.btn_edit, edit ? R.drawable.ic_check : R.drawable.ic_edit);
-        tintIcon(v, R.id.btn_edit, edit ? Th.ON_ACCENT[t] : Th.INK[t]);
+        t.color(v, R.id.btn_edit, "setColorFilter", edit ? Th.ON_ACCENT : Th.INK);
         v.setContentDescription(R.id.btn_edit, ctx.getString(edit ? R.string.done : R.string.edit));
 
         v.setViewVisibility(R.id.btn_theme, edit ? View.VISIBLE : View.GONE);
-        v.setOnClickPendingIntent(R.id.btn_theme, broadcast(ctx, "theme", widgetId, docId));
-        v.setInt(R.id.btn_theme, "setBackgroundResource", Th.DISC_TRK[t]);
-        tintIcon(v, R.id.btn_theme, Th.INK[t]);
-        v.setContentDescription(R.id.btn_theme, ctx.getString(R.string.theme) + ": " + Th.NAMES[t]);
+        v.setOnClickPendingIntent(R.id.btn_theme, window(ctx, ThemeActivity.class, widgetId, docId));
+        t.background(v, R.id.btn_theme, Th.DISC_TRK, Th.TRACK);
+        t.color(v, R.id.btn_theme, "setColorFilter", Th.INK);
+        v.setContentDescription(R.id.btn_theme, ctx.getString(R.string.theme) + ": " + t.name());
 
         // the rows
         RemoteViews.RemoteCollectionItems.Builder rows = new RemoteViews.RemoteCollectionItems.Builder()
@@ -167,7 +161,7 @@ public class MemoWidget extends AppWidgetProvider {
         return v;
     }
 
-    private static RemoteViews row(Context ctx, JSONObject it, int t) {
+    private static RemoteViews row(Context ctx, JSONObject it, Th t) {
         RemoteViews r = new RemoteViews(ctx.getPackageName(), R.layout.item);
         String text = it.optString("text");
         r.setTextViewText(R.id.text, text);
@@ -175,10 +169,10 @@ public class MemoWidget extends AppWidgetProvider {
         String dday = due == null ? "" : DDay.label(due, today);
         r.setViewVisibility(R.id.dday, due == null ? View.GONE : View.VISIBLE);
         r.setTextViewText(R.id.dday, dday);
-        r.setColor(R.id.dday, "setTextColor", today.equals(due) ? Th.INK[t] : Th.SOFT[t]);
+        t.color(r, R.id.dday, "setTextColor", today.equals(due) ? Th.INK : Th.SOFT);
         if (!State.isCheck(it)) {
             r.setViewVisibility(R.id.mark, View.GONE);
-            r.setColor(R.id.text, "setTextColor", Th.INK[t]);
+            t.color(r, R.id.text, "setTextColor", Th.INK);
             return r;
         }
         boolean on = it.optBoolean("check");
@@ -187,34 +181,34 @@ public class MemoWidget extends AppWidgetProvider {
         if (word == null) {
             r.setViewVisibility(R.id.box, View.VISIBLE);
             r.setViewVisibility(R.id.tag, View.GONE);
-            r.setInt(R.id.box, "setBackgroundResource", on ? Th.BOX_ON[t] : Th.BOX_OFF[t]);
+            t.background(r, R.id.box, on ? Th.BOX_ON : Th.BOX_OFF, on ? Th.ACCENT : Th.SOFT);
             r.setInt(R.id.box, "setImageAlpha", on ? 255 : 0);
-            tintIcon(r, R.id.box, Th.ON_ACCENT[t]);
+            t.color(r, R.id.box, "setColorFilter", Th.ON_ACCENT);
         } else {
             r.setViewVisibility(R.id.box, View.GONE);
             r.setViewVisibility(R.id.tag, View.VISIBLE);
             r.setTextViewText(R.id.tag, word);
-            r.setInt(R.id.tag, "setBackgroundResource", on ? Th.TAG_ON[t] : Th.TAG_OFF[t]);
-            r.setColor(R.id.tag, "setTextColor", on ? Th.ON_ACCENT[t] : Th.INK[t]);
+            t.background(r, R.id.tag, on ? Th.TAG_ON : Th.TAG_OFF, on ? Th.ACCENT : Th.TRACK);
+            t.color(r, R.id.tag, "setTextColor", on ? Th.ON_ACCENT : Th.INK);
         }
-        r.setColor(R.id.text, "setTextColor", on ? Th.SOFT[t] : Th.INK[t]);
+        t.color(r, R.id.text, "setTextColor", on ? Th.SOFT : Th.INK);
         String state = word != null ? word : (on ? "체크됨" : "체크 안 됨");
         r.setContentDescription(R.id.row, text + ", " + state + (due == null ? "" : ", " + dday));
         r.setOnClickFillInIntent(R.id.row, fill("toggle", it.optLong("id")));
         return r;
     }
 
-    private static RemoteViews editRow(Context ctx, JSONObject it, int index, int count, int t) {
+    private static RemoteViews editRow(Context ctx, JSONObject it, int index, int count, Th t) {
         RemoteViews r = new RemoteViews(ctx.getPackageName(), R.layout.item_edit);
         long id = it.optLong("id");
         String text = it.optString("text");
         r.setTextViewText(R.id.text, text);
-        r.setColor(R.id.text, "setTextColor", Th.INK[t]);
-        tintIcon(r, R.id.pencil, Th.SOFT[t]);
+        t.color(r, R.id.text, "setTextColor", Th.INK);
+        t.color(r, R.id.pencil, "setColorFilter", Th.SOFT);
         int[] ctl = {R.id.del, R.id.up, R.id.down};
         for (int c : ctl) {
-            r.setInt(c, "setBackgroundResource", Th.CTL[t]);
-            tintIcon(r, c, Th.INK[t]);
+            t.background(r, c, Th.CTL, Th.TRACK);
+            t.color(r, c, "setColorFilter", Th.INK);
         }
         r.setContentDescription(R.id.del, "삭제, " + text);
         r.setContentDescription(R.id.words, "고치기, " + text);
@@ -230,11 +224,11 @@ public class MemoWidget extends AppWidgetProvider {
         return r;
     }
 
-    private static RemoteViews undoRow(Context ctx, JSONObject doc, int t) {
+    private static RemoteViews undoRow(Context ctx, JSONObject doc, Th t) {
         RemoteViews r = new RemoteViews(ctx.getPackageName(), R.layout.item_undo);
         boolean has = doc.optJSONArray("trash") != null && doc.optJSONArray("trash").length() > 0;
-        r.setColor(R.id.text, "setTextColor", has ? Th.INK[t] : Th.SOFT[t]);
-        tintIcon(r, R.id.icon, has ? Th.INK[t] : Th.SOFT[t]);
+        t.color(r, R.id.text, "setTextColor", has ? Th.INK : Th.SOFT);
+        t.color(r, R.id.icon, "setColorFilter", has ? Th.INK : Th.SOFT);
         r.setInt(R.id.icon, "setImageAlpha", has ? 255 : 110);
         if (has) r.setOnClickFillInIntent(R.id.row, fill("undo", 0));
         return r;
