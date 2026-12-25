@@ -54,10 +54,10 @@ public class MainActivity extends ScreenActivity {
         String name = d.optString("name");
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(16), dp(6), dp(4), dp(6));
-        row.setBackground(round(box, dp(12), 0, 0));
+        row.setPadding(dp(4), dp(6), 0, dp(6));
+        row.setBackgroundColor(ground);
         row.setOnClickListener(v -> edit(id));
-        press(row, 12);
+        press(row, 0);
         row.addView(text(name, 17, ink, true), weight());
         row.addView(text(State.items(d).length() + "개", 15, soft, false), wrap());
         View more = icon(R.drawable.ic_more, name + " 관리");

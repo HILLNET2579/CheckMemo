@@ -66,8 +66,8 @@ public class MenuActivity extends ScreenActivity {
         list.addView(group(
                 entry("테마 설정", null, () -> startActivity(new Intent(this, ThemeActivity.class))),
                 entry("스와이프 설정", "← " + name(Store.swipe(this, true)) + "   → " + name(Store.swipe(this, false)), this::openSwipe),
-                entry("반응 속도", "꾹 누르기 " + Store.holdMs(this) + "ms", this::openHold),
-                entry("항목 버튼", buttons(), this::openButtons)), margins(0, 8, 0, 0));
+                entry("항목 버튼 표시", buttons(), this::openButtons),
+                entry("반응 속도", "꾹 누르기 " + Store.holdMs(this) + "ms", this::openHold)), margins(0, 8, 0, 0));
         list.addView(text("백업", 14, soft, true), margins(16, 28, 0, 0));
         list.addView(group(
                 entry("내보내기", "모든 문서를 파일로 저장", this::askExport),
@@ -114,7 +114,7 @@ public class MenuActivity extends ScreenActivity {
 
     private void openButtons() {
         LinearLayout p = panel();
-        p.addView(text("항목 버튼", 18, ink, true), match());
+        p.addView(text("항목 버튼 표시", 18, ink, true), match());
         Switch edit = toggle("연필 (수정)", Store.wantsEdit(this)), delete = toggle("휴지통 (삭제)", Store.wantsDelete(this));
         p.addView(edit, margins(0, 10, 0, 0));
         p.addView(delete, match());

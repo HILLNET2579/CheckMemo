@@ -120,8 +120,8 @@ public class DocActivity extends ScreenActivity {
         String words = it.optString("text");
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(2), dp(4), dp(4), dp(4));
-        row.setBackground(round(box, dp(12), 0, 0));
+        row.setPadding(0, dp(6), 0, dp(6));
+        row.setBackgroundColor(ground);
         ImageView handle = control(R.drawable.ic_grip, "순서 바꾸기, " + words);
         handle.setColorFilter(soft);
         handle.setLayoutParams(new LinearLayout.LayoutParams(dp(38), dp(44)));
@@ -133,7 +133,7 @@ public class DocActivity extends ScreenActivity {
         if (check) {
             String word = State.word(it, on);
             TextView mark = tag(word != null ? word : on ? "✓" : " ", on);
-            if (word == null && !on) mark.setBackground(round(box, dp(6), dp(2), soft));
+            if (word == null && !on) mark.setBackground(round(ground, dp(6), dp(2), soft));
             mark.setMinWidth(dp(word != null ? 44 : 26));
             // The box is small, but the place to touch it is not
             FrameLayout touch = new FrameLayout(this);
@@ -144,7 +144,7 @@ public class DocActivity extends ScreenActivity {
             touch.setOnClickListener(v -> run("toggle", id));
             row.addView(press(touch, 10), end(word != null ? 10 : 4));
         } else if (day != null) {
-            row.addView(text(day, 16, soft, true), end(8));
+            row.addView(tag(day, today.equals(due)), end(10));
         }
         if (id == typingId) {
             typing = typingField(words, 16);
@@ -156,7 +156,7 @@ public class DocActivity extends ScreenActivity {
             text.setOnClickListener(v -> type(id));
             row.addView(text, weight());
         }
-        if (check && day != null) row.addView(tag(day, today.equals(due)), end(2));
+        if (check && day != null) row.addView(text(day, 15, soft, true), end(2));
 
         ImageView pencil = control(R.drawable.ic_edit, "수정, " + words), delete = control(R.drawable.ic_trash, "삭제, " + words);
         pencil.setOnClickListener(v -> input(id));

@@ -14,7 +14,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
 /**
- * A list of rows, inside a ScrollView, with gestures: swipe a row to delete or change it, as set in the menu,
+ * A list of rows with thin lines between them, inside a ScrollView, with gestures: swipe a row to delete or change it, as set in the menu,
  * and, when it can be sorted, hold a row, push it down or pull its handle to move it.
  */
 @SuppressLint("ViewConstructor")
@@ -55,7 +55,8 @@ final class RowList extends LinearLayout {
         this.ui = ui;
         this.listener = listener;
         slop = ViewConfiguration.get(ui).getScaledTouchSlop();
-        gap = ui.dp(8);
+        // The line between two rows is drawn in the gap
+        gap = ui.dp(1);
         leftAction = Store.swipe(ui, true);
         rightAction = Store.swipe(ui, false);
         distance = Store.swipeDistance(ui) / 100f;
@@ -218,14 +219,19 @@ final class RowList extends LinearLayout {
         v.animate().translationX(0).setDuration(150).setUpdateListener(a -> invalidate());
     }
 
-    /** What a swipe will do, shown in the space that the row leaves. */
+    /** The lines, and what a swipe will do, shown in the space that the row leaves. */
     @Override
     protected void onDraw(Canvas canvas) {
+        paint.setColor(ui.track);
+        for (int i = 1; i < getChildCount(); i++) {
+            int top = getChildAt(i).getTop();
+            canvas.drawRect(0, top - gap, getWidth(), top, paint);
+        }
         if (row == null || row.getTranslationX() == 0) return;
         boolean left = row.getTranslationX() < 0, delete = action(row.getTranslationX()) == Store.SWIPE_DELETE;
-        int r = ui.dp(12), size = ui.dp(24), side = ui.dp(20);
+        int size = ui.dp(24), side = ui.dp(20);
         paint.setColor(delete ? ui.error : ui.accent);
-        canvas.drawRoundRect(row.getLeft(), row.getTop(), row.getRight(), row.getBottom(), r, r, paint);
+        canvas.drawRect(row.getLeft(), row.getTop(), row.getRight(), row.getBottom(), paint);
         Drawable icon = delete ? trash : pencil;
         icon.setTint(delete ? ui.ground : ui.onAccent);
         int x = left ? row.getRight() - side - size : row.getLeft() + side, y = (row.getTop() + row.getBottom() - size) / 2;

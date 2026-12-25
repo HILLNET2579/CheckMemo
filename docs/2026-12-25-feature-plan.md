@@ -99,6 +99,11 @@
 - [x] 설정의 항목 버튼: 연필과 휴지통을 각각 숨김. 스와이프에 없는 동작의 버튼은 숨기지 않음
 - [x] 앱 글꼴은 Pretendard. 위젯은 앱 글꼴을 쓸 수 없어 시스템 글꼴
 
+## 작업 4-6: 목록과 D-day 표시 (추가 요청)
+- [x] 문서와 항목은 회색 상자 대신 회색 실선으로 구분
+- [x] D-day는 일반 메모(왼쪽)가 상자 안, 체크 항목(오른쪽)이 상자 없는 흐린 글자. 앱과 위젯 모두 (이전 표시를 반대로 바꿈)
+- [x] 설정의 "항목 버튼"을 "항목 버튼 표시"로 바꾸고 스와이프 설정 바로 아래로 옮김
+
 ## 작업 5: 구글 드라이브 동기화 (배포 전 마지막 단계)
 - 파일: `Merge.java`, `MergeTest.java`, `DriveClient.java`, `SyncWorker.java` 생성, `MainActivity.java`, `AndroidManifest.xml`(INTERNET), `app/build.gradle` 수정
 - **직접 하실 일:** Google Cloud 프로젝트에서 Drive API를 켜고, 패키지명과 서명 SHA-1로 Android OAuth 클라이언트를 만든다. 디버그와 배포 서명을 각각 등록해야 하므로 고정된 배포 키를 먼저 정한다.
