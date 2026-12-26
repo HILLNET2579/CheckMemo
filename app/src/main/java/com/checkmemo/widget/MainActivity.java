@@ -4,7 +4,6 @@ import android.app.AlertDialog;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Intent;
-import android.graphics.drawable.Drawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -35,23 +34,7 @@ public class MainActivity extends ScreenActivity {
             public void move(int from, int to) {}
         });
         for (int i = 0; i < docs.length(); i++) rows.addRow(docRow(docs.optJSONObject(i)), null);
-        LinearLayout list = column();
-        list.addView(rows, match());
-        // The last row of the list, after the same line as between the documents
-        View line = new View(this);
-        line.setBackgroundColor(track);
-        if (docs.length() > 0) list.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
-        TextView create = press(text("새 문서", 17, ink, false), 0);
-        create.setGravity(Gravity.CENTER_VERTICAL);
-        create.setMinHeight(dp(60));
-        create.setPadding(dp(4), 0, dp(4), 0);
-        Drawable plus = getDrawable(R.drawable.ic_add).mutate();
-        plus.setTint(ink);
-        plus.setBounds(0, 0, dp(22), dp(22));
-        create.setCompoundDrawablesRelative(plus, null, null, null);
-        create.setCompoundDrawablePadding(dp(8));
-        create.setOnClickListener(v -> askName("새 문서", "", "만들기", this::create));
-        list.addView(create, match());
+        LinearLayout list = withAddRow(rows, docs.length() > 0, "새 문서", v -> askName("새 문서", "", "만들기", this::create));
 
         TextView title = title("문서");
         title.setTextSize(30);

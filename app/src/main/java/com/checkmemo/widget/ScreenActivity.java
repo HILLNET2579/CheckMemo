@@ -179,6 +179,27 @@ abstract class ScreenActivity extends MemoActivity {
         return press(v, 24);
     }
 
+    /** The list with an add button as its last row, after the same line as between the rows. */
+    LinearLayout withAddRow(View rows, boolean line, String s, View.OnClickListener tap) {
+        LinearLayout list = column();
+        list.addView(rows, match());
+        View v = new View(this);
+        v.setBackgroundColor(track);
+        if (line) list.addView(v, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
+        TextView add = press(text(s, 17, ink, false), 0);
+        add.setGravity(Gravity.CENTER_VERTICAL);
+        add.setMinHeight(dp(60));
+        add.setPadding(dp(4), 0, dp(4), 0);
+        Drawable plus = getDrawable(R.drawable.ic_add).mutate();
+        plus.setTint(ink);
+        plus.setBounds(0, 0, dp(22), dp(22));
+        add.setCompoundDrawablesRelative(plus, null, null, null);
+        add.setCompoundDrawablePadding(dp(8));
+        add.setOnClickListener(tap);
+        list.addView(add, match());
+        return list;
+    }
+
     TextView bigButton(String s, View.OnClickListener tap) {
         TextView b = button(s, onAccent);
         b.setTextSize(17);

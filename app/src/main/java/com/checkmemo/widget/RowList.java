@@ -10,6 +10,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewParent;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
@@ -240,8 +241,16 @@ final class RowList extends LinearLayout {
 
     // ---- move ----
 
+    /** The ScrollView around the list, which may hold more than the list; null when there is none. */
+    private ScrollView scroller() {
+        ViewParent p = getParent();
+        while (p != null && !(p instanceof ScrollView)) p = p.getParent();
+        return (ScrollView) p;
+    }
+
     private int scrolled() {
-        return getParent() instanceof ScrollView ? ((ScrollView) getParent()).getScrollY() : 0;
+        ScrollView s = scroller();
+        return s == null ? 0 : s.getScrollY();
     }
 
     private void startDrag() {
@@ -285,8 +294,8 @@ final class RowList extends LinearLayout {
 
     /** Scrolls on while a row is held near the upper or lower edge. */
     private void autoScroll() {
-        if (!dragging || !(getParent() instanceof ScrollView)) return;
-        ScrollView s = (ScrollView) getParent();
+        ScrollView s = scroller();
+        if (!dragging || s == null) return;
         int[] at = new int[2];
         s.getLocationOnScreen(at);
         float edge = ui.dp(56), up = at[1] + edge - lastRawY, down = lastRawY - (at[1] + s.getHeight() - edge);

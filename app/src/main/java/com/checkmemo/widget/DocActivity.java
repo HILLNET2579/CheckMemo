@@ -72,14 +72,14 @@ public class DocActivity extends ScreenActivity {
         });
         rows.sortable = rows.slidesOut = true;
         for (int i = 0; i < items.length(); i++) addRow(rows, items.optJSONObject(i));
-        LinearLayout list = rows;
+        View list = rows;
         if (items.length() == 0) {
             TextView empty = text(getString(R.string.empty), 15, soft, false);
             empty.setGravity(Gravity.CENTER);
-            list = column();
-            list.addView(empty, margins(0, 48, 0, 0));
+            empty.setPadding(0, dp(48), 0, dp(24));
+            list = empty;
         }
-        setScreen(bar(back, name(doc.optString("name")), undo), list, bigButton("항목 추가", v -> input(-1)));
+        setScreen(bar(back, name(doc.optString("name")), undo), withAddRow(list, items.length() > 0, "항목 추가", v -> input(-1)), null);
         if (typing != null) {
             typing.requestFocus();
             typing.setSelection(typing.getText().length());
