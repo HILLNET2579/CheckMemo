@@ -244,11 +244,16 @@ public class MemoWidget extends AppWidgetProvider {
 
     private static RemoteViews undoRow(Context ctx, JSONObject doc, Th t) {
         RemoteViews r = new RemoteViews(ctx.getPackageName(), R.layout.item_undo);
-        boolean has = doc.optJSONArray("trash") != null && doc.optJSONArray("trash").length() > 0;
-        t.color(r, R.id.text, "setTextColor", has ? Th.INK : Th.SOFT);
-        t.color(r, R.id.icon, "setColorFilter", has ? Th.INK : Th.SOFT);
-        r.setInt(R.id.icon, "setImageAlpha", has ? 255 : 110);
-        if (has) r.setOnClickFillInIntent(R.id.row, fill("undo", 0));
+        undoButton(r, R.id.undo, R.id.undo_icon, R.id.undo_text, "undo", State.canUndo(doc), t);
+        undoButton(r, R.id.redo, R.id.redo_icon, R.id.redo_text, "redo", State.canRedo(doc), t);
         return r;
+    }
+
+    private static void undoButton(RemoteViews r, int button, int icon, int text, String op, boolean can, Th t) {
+        t.color(r, text, "setTextColor", can ? Th.INK : Th.SOFT);
+        t.color(r, icon, "setColorFilter", can ? Th.INK : Th.SOFT);
+        r.setInt(icon, "setImageAlpha", can ? 255 : 110);
+        r.setInt(button, "setBackgroundResource", can ? R.drawable.row_press : 0);
+        if (can) r.setOnClickFillInIntent(button, fill(op, 0));
     }
 }

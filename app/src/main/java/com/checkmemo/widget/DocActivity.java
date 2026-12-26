@@ -52,11 +52,9 @@ public class DocActivity extends ScreenActivity {
             finish();
             return;
         }
-        ImageView undo = icon(R.drawable.ic_undo, getString(R.string.undo));
-        boolean canUndo = doc.optJSONArray("trash").length() > 0;
-        undo.setEnabled(canUndo);
-        undo.setImageAlpha(canUndo ? 255 : 70);
-        undo.setOnClickListener(v -> run("undo", 0));
+        LinearLayout undo = new LinearLayout(this);
+        undo.addView(undoButton(R.drawable.ic_undo, R.string.undo, "undo", State.canUndo(doc)));
+        undo.addView(undoButton(R.drawable.ic_redo, R.string.redo, "redo", State.canRedo(doc)));
         View back = icon(R.drawable.ic_back, "뒤로");
         back.setOnClickListener(v -> finish());
 
@@ -88,6 +86,14 @@ public class DocActivity extends ScreenActivity {
                 if (c != null) c.show(WindowInsets.Type.ime());
             });
         }
+    }
+
+    private View undoButton(int drawable, int description, String op, boolean can) {
+        ImageView v = icon(drawable, getString(description));
+        v.setEnabled(can);
+        v.setImageAlpha(can ? 255 : 70);
+        v.setOnClickListener(x -> run(op, 0));
+        return v;
     }
 
     private View name(String name) {

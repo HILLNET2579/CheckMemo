@@ -247,4 +247,114 @@ public class StateTest {
         assertNull(State.doc(s, d));
         assertEquals(first(s), State.docOrFirst(s, d).getLong("id"));
     }
+
+    // ---- undo and redo ----
+
+    /** An empty document, and what is done to it one second after the other. */
+    private static JSONObject empty() {
+        return State.open(null, 1).state;
+    }
+
+    private static void add(JSONObject s, String text, long now) throws Exception {
+        assertTrue(State.add(s, first(s), State.fields(text, true, null, null), now));
+    }
+
+    private static String after(JSONObject s, String op, long now) throws Exception {
+        State.apply(s, first(s), op, 0, now);
+        return texts(State.doc(s, first(s)));
+    }
+
+    private static long idOf(JSONObject s, int index) throws Exception {
+        return State.items(State.doc(s, first(s))).getJSONObject(index).getLong("id");
+    }
+
+    @Test
+    public void undoTakesBackAnAddition() throws Exception {
+        JSONObject s = empty();
+        add(s, "a", 10);
+        add(s, "b", 11);
+        assertEquals("a", after(s, "undo", 12));
+        assertEquals("", after(s, "undo", 13));
+        assertFalse("nothing is left to undo", State.apply(s, first(s), "undo", 0, 14));
+    }
+
+    @Test
+    public void addEditDeleteAreUndoneAndRedoneInOrder() throws Exception {
+        JSONObject s = empty();
+        add(s, "a", 10);
+        State.reword(s, first(s), idOf(s, 0), "b", 11);
+        State.apply(s, first(s), "remove", idOf(s, 0), 12);
+        assertEquals("b", after(s, "undo", 13));
+        assertEquals("a", after(s, "undo", 14));
+        assertEquals("", after(s, "undo", 15));
+        assertEquals("a", after(s, "redo", 16));
+        assertEquals("b", after(s, "redo", 17));
+        assertEquals("", after(s, "redo", 18));
+        assertFalse("nothing is left to redo", State.apply(s, first(s), "redo", 0, 19));
+        assertEquals("b", after(s, "undo", 20));
+    }
+
+    @Test
+    public void redoBringsBackTheSameItemAtItsPlace() throws Exception {
+        JSONObject s = empty();
+        add(s, "a", 10);
+        add(s, "b", 11);
+        State.moveTo(s, first(s), idOf(s, 1), 0, 12);
+        State.apply(s, first(s), "toggle", idOf(s, 0), 13);
+        String uid = State.items(State.doc(s, first(s))).getJSONObject(0).getString("uid");
+        assertEquals("a", after(s, "undo", 14));
+        assertEquals("ba", after(s, "redo", 15));
+        JSONObject b = State.items(State.doc(s, first(s))).getJSONObject(0);
+        assertEquals(uid, b.getString("uid"));
+        assertTrue("its tick stays", b.getBoolean("check"));
+    }
+
+    @Test
+    public void anotherChangeEndsRedo() throws Exception {
+        for (String change : new String[]{"add", "update", "reword", "remove"}) {
+            JSONObject s = empty();
+            add(s, "a", 10);
+            add(s, "b", 11);
+            assertEquals("a", after(s, "undo", 12));
+            switch (change) {
+                case "add": add(s, "c", 13); break;
+                case "update": State.update(s, first(s), idOf(s, 0), State.fields("c", false, null, null), 13); break;
+                case "reword": State.reword(s, first(s), idOf(s, 0), "c", 13); break;
+                default: State.apply(s, first(s), "remove", idOf(s, 0), 13);
+            }
+            assertFalse(change, State.apply(s, first(s), "redo", 0, 14));
+        }
+    }
+
+    @Test
+    public void tickAndMoveKeepRedo() throws Exception {
+        JSONObject s = empty();
+        add(s, "a", 10);
+        add(s, "b", 11);
+        add(s, "c", 12);
+        assertEquals("ab", after(s, "undo", 13));
+        State.apply(s, first(s), "toggle", idOf(s, 0), 14);
+        State.apply(s, first(s), "down", idOf(s, 0), 15);
+        assertEquals("bac", after(s, "redo", 16));
+    }
+
+    @Test
+    public void automaticDeletionKeepsRedo() throws Exception {
+        JSONObject s = empty();
+        State.add(s, first(s), State.fields("due", false, null, null, "2026-01-01", true), 10);
+        add(s, "a", 11);
+        assertEquals("due", after(s, "undo", 12));
+        assertTrue(State.purgeExpired(s, java.time.LocalDate.of(2026, 1, 2), 13));
+        assertEquals("a", after(s, "redo", 14));
+    }
+
+    @Test
+    public void manyAdditionsDoNotPushOutADeletion() throws Exception {
+        JSONObject s = empty();
+        add(s, "x", 10);
+        State.apply(s, first(s), "remove", idOf(s, 0), 11);
+        for (int i = 0; i < 49; i++) add(s, "n", 12);
+        for (int i = 0; i < 49; i++) after(s, "undo", 13);
+        assertEquals("x", after(s, "undo", 14));
+    }
 }

@@ -6,6 +6,7 @@
     <string name="empty">메모 없음</string>
     <string name="pick_doc">문서 선택</string>
     <string name="undo">되돌리기</string>
+    <string name="redo">다시 실행</string>
     <string name="add">추가</string>
     <string name="edit">편집</string>
     <string name="done">편집 끝</string>

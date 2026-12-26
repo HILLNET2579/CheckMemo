@@ -12,6 +12,8 @@ import java.util.UUID;
  * State: {v:2, next, theme, custom, docs:[doc], gone:[{uid, mod}]}. Doc: {id, uid, name, mod, ord, items, trash}.
  * "gone" remembers what was deleted, for the other devices. "ord" is the time of the last move in the list.
  * "blank" marks the hidden document that stands in after the last one was deleted, until it is used.
+ * "trash" and "redo" hold what undo and redo take back, the last one at the end: {item, index} was deleted,
+ * with "replace" it was changed, and with "add" it was added. "redo" may be absent.
  * An item: {id, uid, mod, text} is a plain memo; with "check" (true/false) it is a check item,
  * and "on"/"off" hold the words shown when checked/unchecked (absent: a box).
  * "due" is its target date, and "autoDelete" deletes it from the next day on.
@@ -22,7 +24,7 @@ final class State {
 
     static final int MAX_ITEMS = 200;
     static final int MAX_DOCS = 50;
-    private static final int MAX_TRASH = 20;
+    private static final int MAX_TRASH = 50;
     static final String FIRST_DOC = "메모";
     private static final String[] FIELDS = {"text", "check", "on", "off", "due", "autoDelete"};
 
@@ -245,7 +247,7 @@ final class State {
             for (int i = items(d).length() - 1; i >= 0; i--) {
                 if (DDay.expired(items(d).getJSONObject(i), today)) {
                     // Buried with its own time: a change made on another device, or an undo, still wins
-                    remove(s, d, i, items(d).getJSONObject(i).optLong("mod"));
+                    remove(s, d, "trash", i, items(d).getJSONObject(i).optLong("mod"));
                     changed = true;
                 }
             }
@@ -258,7 +260,10 @@ final class State {
         JSONObject d = doc(s, docId);
         if (d == null || items(d).length() >= MAX_ITEMS) return false;
         if (d.optLong("mod") == 0) d.put("mod", now);
-        items(d).put(stamp(new JSONObject(fields.toString()), now).put("id", takeId(s)));
+        JSONObject it = stamp(new JSONObject(fields.toString()), now).put("id", takeId(s));
+        items(d).put(it);
+        push(d, "trash", it, items(d).length() - 1, "add");
+        d.remove("redo");
         return true;
     }
 
@@ -267,7 +272,8 @@ final class State {
         JSONObject d = doc(s, docId);
         JSONObject it = d == null ? null : find(d, id);
         if (it == null) return false;
-        pushTrash(d, it, indexOf(items(d), id), true);
+        push(d, "trash", it, indexOf(items(d), id), "replace");
+        d.remove("redo");
         boolean was = it.optBoolean("check");
         for (String k : FIELDS) {
             it.remove(k);
@@ -284,7 +290,8 @@ final class State {
         JSONObject it = d == null ? null : find(d, id);
         String to = text.trim();
         if (it == null || to.isEmpty() || to.equals(it.optString("text"))) return false;
-        pushTrash(d, it, indexOf(items(d), id), true);
+        push(d, "trash", it, indexOf(items(d), id), "replace");
+        d.remove("redo");
         stamp(it.put("text", to), now);
         return true;
     }
@@ -301,16 +308,31 @@ final class State {
         return true;
     }
 
-    private static void pushTrash(JSONObject doc, JSONObject item, int index, boolean replace) throws JSONException {
-        JSONArray trash = doc.getJSONArray("trash");
-        JSONObject t = new JSONObject().put("item", new JSONObject(item.toString())).put("index", index).put("replace", replace);
-        trash.put(t);
-        while (trash.length() > MAX_TRASH) trash.remove(0);
+    static boolean canUndo(JSONObject doc) {
+        return has(doc, "trash");
     }
 
-    private static void remove(JSONObject s, JSONObject doc, int index, long goneMod) throws JSONException {
+    static boolean canRedo(JSONObject doc) {
+        return has(doc, "redo");
+    }
+
+    private static boolean has(JSONObject doc, String list) {
+        return doc.optJSONArray(list) != null && doc.optJSONArray(list).length() > 0;
+    }
+
+    /** Remembers an item in "trash" or "redo". kind: "add", "replace", or null for a deletion. */
+    private static void push(JSONObject doc, String list, JSONObject item, int index, String kind) throws JSONException {
+        if (!doc.has(list)) doc.put(list, new JSONArray());
+        JSONArray l = doc.getJSONArray(list);
+        JSONObject t = new JSONObject().put("item", new JSONObject(item.toString())).put("index", index);
+        if (kind != null) t.put(kind, true);
+        l.put(t);
+        while (l.length() > MAX_TRASH) l.remove(0);
+    }
+
+    private static void remove(JSONObject s, JSONObject doc, String list, int index, long goneMod) throws JSONException {
         JSONObject it = items(doc).getJSONObject(index);
-        pushTrash(doc, it, index, false);
+        push(doc, list, it, index, null);
         bury(s, it.optString("uid"), goneMod);
         items(doc).remove(index);
     }
@@ -330,7 +352,8 @@ final class State {
         JSONObject d = doc(s, docId);
         if (d == null) return false;
         JSONArray items = items(d);
-        if (op.equals("undo")) return undo(s, d, now);
+        if (op.equals("undo")) return step(s, d, "trash", "redo", now);
+        if (op.equals("redo")) return step(s, d, "redo", "trash", now);
         int i = indexOf(items, itemId);
         if (i < 0) return false;
         JSONObject it = items.getJSONObject(i);
@@ -341,7 +364,8 @@ final class State {
                 stamp(it, now);
                 return true;
             case "remove":
-                remove(s, d, i, Math.max(now, it.optLong("mod")));
+                remove(s, d, "trash", i, Math.max(now, it.optLong("mod")));
+                d.remove("redo");
                 return true;
             case "up":
             case "down": {
@@ -357,22 +381,38 @@ final class State {
         }
     }
 
-    private static boolean undo(JSONObject s, JSONObject d, long now) throws JSONException {
-        JSONArray trash = d.getJSONArray("trash");
-        if (trash.length() == 0) return false;
-        JSONObject t = trash.getJSONObject(trash.length() - 1);
-        trash.remove(trash.length() - 1);
-        JSONObject old = stamp(t.getJSONObject("item"), now);
-        if (DDay.expired(old, DDay.dateOf(now))) old.remove("autoDelete");
+    /** Takes back the last entry of one list, and puts its opposite in the other: undo and redo are the same but for the lists. */
+    private static boolean step(JSONObject s, JSONObject d, String from, String to, long now) throws JSONException {
+        if (!has(d, from)) return false;
+        JSONArray list = d.getJSONArray(from);
+        JSONObject t = list.getJSONObject(list.length() - 1), old = t.getJSONObject("item");
+        list.remove(list.length() - 1);
         int at = indexOf(items(d), old.optLong("id"));
+        JSONObject live = at < 0 ? null : items(d).getJSONObject(at);
+        if (t.optBoolean("add")) {
+            // Words that another device changed meanwhile are in no list, so that item stays
+            if (live != null && sameWords(old, live)) remove(s, d, to, at, Math.max(now, live.optLong("mod")));
+            return true;
+        }
+        stamp(old, now);
+        if (DDay.expired(old, DDay.dateOf(now))) old.remove("autoDelete");
         if (t.optBoolean("replace")) {
-            if (at >= 0) items(d).put(at, old.put("mod", Math.max(old.optLong("mod"), items(d).getJSONObject(at).optLong("mod") + 1)));
-        } else if (at < 0) {
+            if (live == null) return true;
+            push(d, to, live, at, "replace");
+            items(d).put(at, old.put("mod", Math.max(old.optLong("mod"), live.optLong("mod") + 1)));
+        } else if (live == null) {
             long buried = unbury(s, old.optString("uid"));
             old.put("mod", Math.max(old.optLong("mod"), buried + 1));
             insert(d, old, t.optInt("index"));
+            push(d, to, old, t.optInt("index"), "add");
             touch(d, "ord", now);
         }
         return true;
+    }
+
+    /** Whether two versions of an item say the same; the tick does not count. */
+    private static boolean sameWords(JSONObject a, JSONObject b) {
+        for (String k : new String[]{"text", "on", "off", "due"}) if (!a.optString(k).equals(b.optString(k))) return false;
+        return isCheck(a) == isCheck(b);
     }
 }

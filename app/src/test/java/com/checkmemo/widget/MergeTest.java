@@ -251,4 +251,62 @@ public class MergeTest {
         b = State.open(null, 1).state;
         sync();
     }
+
+    @Test
+    public void undoneAdditionStaysAwayAndRedoBringsItBack() throws Exception {
+        add(a, "p", 20);
+        sync();
+        op(a, "undo", null, 20);
+        sync();
+        assertEquals("xy", texts(a));
+        assertEquals("xy", texts(b));
+        op(a, "redo", null, 20);
+        sync();
+        assertEquals("xyp", texts(a));
+        assertEquals("xyp", texts(b));
+    }
+
+    @Test
+    public void undoKeepsAnAddedItemThatAnotherDeviceChanged() throws Exception {
+        add(a, "p", 20);
+        sync();
+        assertTrue(State.reword(b, doc(b), item(b, "p").optLong("id"), "q", 30));
+        sync();
+        op(a, "undo", null, 40);
+        assertEquals("xyq", texts(a));
+    }
+
+    @Test
+    public void undoRemovesAnAddedItemThatWasOnlyTickedElsewhere() throws Exception {
+        add(a, "p", 20);
+        sync();
+        op(b, "toggle", "p", 30);
+        sync();
+        op(a, "undo", null, 25);
+        sync();
+        assertEquals("xy", texts(a));
+        assertEquals("xy", texts(b));
+    }
+
+    @Test
+    public void redoneDeletionKeepsAnItemThatAnotherDeviceChanged() throws Exception {
+        op(a, "remove", "x", 30);
+        op(a, "undo", null, 31);
+        sync();
+        assertTrue(State.reword(b, doc(b), item(b, "x").optLong("id"), "z", 40));
+        sync();
+        op(a, "redo", null, 50);
+        assertEquals("zy", texts(a));
+    }
+
+    @Test
+    public void redoListStaysOnTheDevice() throws Exception {
+        add(a, "secret", 20);
+        op(a, "undo", null, 21);
+        assertFalse(Merge.export(a).toString().contains("secret"));
+        assertFalse(Backup.write(a).contains("secret"));
+        sync();
+        op(a, "redo", null, 30);
+        assertEquals("xysecret", texts(a));
+    }
 }
