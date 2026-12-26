@@ -3,8 +3,8 @@ plugins {
 }
 
 android {
-    namespace 'com.checkmemo.widget'
-    compileSdk 35
+    namespace = 'com.checkmemo.widget'
+    compileSdk 37
 
     defaultConfig {
         applicationId 'com.checkmemo.widget'
@@ -27,9 +27,9 @@ android {
 }
 
 dependencies {
-    implementation 'com.google.android.gms:play-services-auth:21.3.0'
-    implementation 'androidx.work:work-runtime:2.10.0'
+    implementation 'com.google.android.gms:play-services-auth:22.0.0'
+    implementation 'androidx.work:work-runtime:2.12.0'
 
     testImplementation 'junit:junit:4.13.2'
-    testImplementation 'org.json:json:20240303'
+    testImplementation 'org.json:json:20261213'
 }
