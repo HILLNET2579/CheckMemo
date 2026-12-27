@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.Switch;
@@ -23,6 +24,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.function.BooleanSupplier;
 
 /** The settings of the app. The screen slides in from the right. */
 public class MenuActivity extends ScreenActivity {
@@ -64,6 +66,7 @@ public class MenuActivity extends ScreenActivity {
                 entry("테마 설정", null, () -> startActivity(new Intent(this, ThemeActivity.class))),
                 entry("스와이프 설정", "← " + name(Store.swipe(this, true)) + "   → " + name(Store.swipe(this, false)), this::openSwipe),
                 entry("항목 버튼 표시", buttons(), this::openButtons),
+                entry("기본 체크 이름", Looks.base(Store.looks(this), true) + "/" + Looks.base(Store.looks(this), false), this::openBase),
                 entry("반응 속도", "꾹 누르기 " + Store.holdMs(this) + "ms", this::openHold)), margins(0, 8, 0, 0));
         list.addView(text("백업", 14, soft, true), margins(16, 28, 0, 0));
         list.addView(group(
@@ -118,6 +121,36 @@ public class MenuActivity extends ScreenActivity {
         p.addView(delete, match());
         p.addView(text("버튼을 꺼도 스와이프로 수정하고 삭제할 수 있어요. 스와이프에 없는 동작의 버튼은 계속 보여요.", 13, soft, false), margins(0, 8, 0, 0));
         window(p, () -> Store.setButtons(this, edit.isChecked(), delete.isChecked()));
+    }
+
+    // ---- the ready-made pair of words ----
+
+    private void openBase() {
+        LinearLayout p = panel();
+        p.addView(text("기본 체크 이름", 18, ink, true), match());
+        p.addView(text("체크리스트를 만들 때 바로 고를 수 있는 이름이에요. 이미 만든 항목은 바뀌지 않아요.", 13, soft, false), margins(0, 6, 0, 0));
+        EditText on = field("", Looks.WORD_MAX), off = field("", Looks.WORD_MAX);
+        on.setText(Looks.base(Store.looks(this), true));
+        off.setText(Looks.base(Store.looks(this), false));
+        LinearLayout fields = new LinearLayout(this);
+        fields.addView(column("체크 시", on, "예: 완료, 있음, O"), weight());
+        fields.addView(column("해제 시", off, "예: 미완, 없음, X"), weightGap());
+        p.addView(fields, match());
+        TextView problem = text("두 이름을 모두 입력하세요", 12, error, false);
+        problem.setVisibility(View.GONE);
+        p.addView(problem, margins(2, 4, 0, 0));
+        TextView reset = button("기본값 " + Looks.BASE_ON + "/" + Looks.BASE_OFF, soft);
+        reset.setTextSize(14);
+        reset.setOnClickListener(v -> {
+            on.setText(Looks.BASE_ON);
+            off.setText(Looks.BASE_OFF);
+        });
+        p.addView(reset, wrap());
+        window(p, () -> {
+            boolean ok = Store.editLooks(this, l -> Looks.setBase(l, on.getText().toString(), off.getText().toString()));
+            problem.setVisibility(ok ? View.GONE : View.VISIBLE);
+            return ok;
+        });
     }
 
     // ---- gestures ----
@@ -191,13 +224,21 @@ public class MenuActivity extends ScreenActivity {
     }
 
     private void window(LinearLayout panel, Runnable save) {
+        window(panel, () -> {
+            save.run();
+            return true;
+        });
+    }
+
+    /** save: returns false to keep the window open. */
+    private void window(LinearLayout panel, BooleanSupplier save) {
         Dialog w = new Dialog(this, R.style.MemoDialog);
         LinearLayout buttons = new LinearLayout(this);
         buttons.setGravity(Gravity.END);
         TextView cancel = button("취소", soft), ok = button("저장", ink);
         cancel.setOnClickListener(v -> w.dismiss());
         ok.setOnClickListener(v -> {
-            save.run();
+            if (!save.getAsBoolean()) return;
             w.dismiss();
             redraw();
         });

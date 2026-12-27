@@ -235,4 +235,19 @@ public class LooksTest {
         Looks.removeWords(l, 19);
         assertEquals(Looks.Added.YES, Looks.putBack(l, 0, gone));
     }
+
+    @Test
+    public void theBasePairCanBeChanged() throws Exception {
+        JSONObject l = Looks.empty();
+        assertEquals("있음", Looks.base(l, true));
+        assertEquals("없음", Looks.base(l, false));
+        assertTrue(Looks.setBase(l, " 완료 ", "미완"));
+        assertFalse(Looks.setBase(l, "확정", " "));
+        assertEquals("완료", Looks.base(l, true));
+        assertEquals("미완", Looks.base(l, false));
+        assertEquals("it has a button of its own", Looks.Added.KNOWN, Looks.addWords(l, "완료", "미완"));
+        assertEquals("and the old one has none", Looks.Added.YES, Looks.addWords(l, "있음", "없음"));
+        assertFalse(Looks.export(l).has("base"));
+        assertEquals("있음", Looks.base(l.put("base", new JSONObject().put("on", "a")), true));
+    }
 }

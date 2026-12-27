@@ -45,6 +45,17 @@
 
 ---
 
+### Task 0: 기본 체크 이름
+
+**Files:** Modify `Looks.java`, `LooksTest.java`, `AddActivity.java`, `MenuActivity.java`.
+
+**Interfaces:** Produces `static String Looks.base(JSONObject l, boolean on)`(칸 `base: {on, off}`, 없거나 한쪽이 비면 *있음/없음*), `static boolean Looks.setBase(JSONObject l, String on, String off) throws JSONException`(한쪽이 비면 `false`). `known()`은 *있음/없음* 대신 `base`와 비교한다.
+
+- [ ] **Step 1: 실패하는 테스트** `theBasePairCanBeChanged`: 처음에는 있음/없음, 바꾸면 새 이름, 한쪽이 비면 그대로, 바꾼 뒤에는 새 이름이 `KNOWN`이고 *있음/없음*은 저장할 수 있다. `export`에 `base`가 없다.
+- [ ] **Step 2: 구현한다.** `AddActivity`의 버튼, 종류 판별, 저장이 `base`를 쓴다. 긴 이름과 큰 글자에서 잘리지 않게 버튼 셋은 두 줄까지 쓰고 높이를 맞춘다.
+- [ ] **Step 3: 앱 설정의 창.** *항목 버튼 표시* 아래에 둔다.
+- [ ] **Step 4: 테스트, 빌드, lint 뒤 커밋.** `Let the ready-made pair of words be changed`
+
 ### Task 1: 보기 설정과 보이는 순서
 
 **Files:** Modify `Looks.java`, `LooksTest.java`.

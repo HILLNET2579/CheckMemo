@@ -8,7 +8,7 @@ import java.util.UUID;
 
 /**
  * What the user made for the looks of the app, without Android, so that it can be tested on a PC. It is kept apart
- * from the memos: {app, themes:[{uid, name, ground, ink, accent}], words:[{on, off}], last:{on, off}}.
+ * from the memos: {app, themes:[{uid, name, ground, ink, accent}], words:[{on, off}], last:{on, off}, base:{on, off}}.
  * A theme is named by a string: "0" to "3" for a preset, or the uid of a saved one. "app" is the theme of the app.
  * A widget has its own settings, {theme}, or none while it follows the app.
  */
@@ -19,6 +19,7 @@ final class Looks {
     static final int NAME_MAX = 20;
     static final int MAX_WORDS = 20;
     static final int WORD_MAX = 6;
+    static final String BASE_ON = "있음", BASE_OFF = "없음";
     static final String FIRST = "0";
     private static final String NEW_NAME = "내 테마 ";
     private static final String[] COLORS = {"ground", "ink", "accent"};
@@ -162,7 +163,22 @@ final class Looks {
             if (p != null && p.optString("on").equals(on) && p.optString("off").equals(off)) return true;
         }
         // this pair has a button of its own
-        return on.equals("있음") && off.equals("없음");
+        return on.equals(base(l, true)) && off.equals(base(l, false));
+    }
+
+    /** The ready-made pair, which the user can change. */
+    static String base(JSONObject l, boolean on) {
+        JSONObject p = l.optJSONObject("base");
+        boolean whole = p != null && !p.optString("on").isEmpty() && !p.optString("off").isEmpty();
+        return whole ? p.optString(on ? "on" : "off") : on ? BASE_ON : BASE_OFF;
+    }
+
+    /** Returns false when a word is empty. */
+    static boolean setBase(JSONObject l, String on, String off) throws JSONException {
+        JSONObject p = pair(on, off);
+        if (p.getString("on").isEmpty() || p.getString("off").isEmpty()) return false;
+        l.put("base", p);
+        return true;
     }
 
     static Added addWords(JSONObject l, String on, String off) throws JSONException {

@@ -25,7 +25,7 @@ import java.util.List;
 
 /**
  * The input window of +, and of a row tap in edit mode.
- * Top: plain memo or checklist. For a checklist: the check style (default, 있음/없음, custom),
+ * Top: plain memo or checklist. For a checklist: the check style (default, the ready-made pair of words, custom),
  * and for custom the words shown when checked and unchecked, with the pairs that were saved.
  */
 public class AddActivity extends MemoActivity {
@@ -33,16 +33,17 @@ public class AddActivity extends MemoActivity {
     static final String EXTRA_EDIT_ID = "edit_id";
 
     private static final int KIND_MEMO = 0, KIND_CHECK = 1;
-    private static final int STYLE_BOX = 0, STYLE_YESNO = 1, STYLE_CUSTOM = 2;
+    private static final int STYLE_BOX = 0, STYLE_BASE = 1, STYLE_CUSTOM = 2;
 
     private int kind, style;
     private long editId = -1, docId;
 
-    private TextView segMemo, segCheck, styleBox, styleYesNo, styleCustom, contentError;
+    private TextView segMemo, segCheck, styleBox, styleBase, styleCustom, contentError;
     private LocalDate due;
     private boolean autoDelete, advanced;
     private TextView advancedToggle, dayRow;
     private EditText content, onField, offField;
+    private String baseOn, baseOff;
     private View checkSection, customSection;
 
     /** The saved pairs of words, and those removed since the window opened, the last one at the end. */
@@ -78,12 +79,15 @@ public class AddActivity extends MemoActivity {
 
         kind = Store.lastKind(this) == KIND_CHECK ? KIND_CHECK : KIND_MEMO;
         style = clampStyle(Store.lastStyle(this));
+        JSONObject l = Store.looks(this);
+        baseOn = Looks.base(l, true);
+        baseOff = Looks.base(l, false);
         String onText = "", offText = "";
         if (item != null) {
             kind = State.isCheck(item) ? KIND_CHECK : KIND_MEMO;
             String on = State.word(item, true), off = State.word(item, false);
             if (on == null && off == null) style = STYLE_BOX;
-            else if ("있음".equals(on) && "없음".equals(off)) style = STYLE_YESNO;
+            else if (baseOn.equals(on) && baseOff.equals(off)) style = STYLE_BASE;
             else {
                 style = STYLE_CUSTOM;
                 onText = on == null ? "" : on;
@@ -93,7 +97,6 @@ public class AddActivity extends MemoActivity {
         }
 
         if (onText.isEmpty() && offText.isEmpty()) {
-            JSONObject l = Store.looks(this);
             onText = Looks.lastWord(l, true);
             offText = Looks.lastWord(l, false);
         }
@@ -155,13 +158,17 @@ public class AddActivity extends MemoActivity {
         LinearLayout styles = new LinearLayout(this);
         styles.setOrientation(LinearLayout.HORIZONTAL);
         styleBox = choice("기본 ☐/☑", 13);
-        styleYesNo = choice("있음/없음", 13);
+        // A long pair breaks after the slash
+        styleBase = choice(baseOn + "/\u200B" + baseOff, 13);
         styleCustom = choice("커스텀", 13);
-        styles.addView(styleBox, weight());
-        styles.addView(styleYesNo, weightGap());
-        styles.addView(styleCustom, weightGap());
+        for (TextView v : new TextView[]{styleBox, styleBase, styleCustom}) {
+            v.setMaxLines(2);
+            LinearLayout.LayoutParams p = v == styleBox ? weight() : weightGap();
+            p.height = ViewGroup.LayoutParams.MATCH_PARENT;
+            styles.addView(v, p);
+        }
         styleBox.setOnClickListener(x -> { style = STYLE_BOX; refresh(); });
-        styleYesNo.setOnClickListener(x -> { style = STYLE_YESNO; refresh(); });
+        styleBase.setOnClickListener(x -> { style = STYLE_BASE; refresh(); });
         styleCustom.setOnClickListener(x -> { style = STYLE_CUSTOM; refresh(); });
         check.addView(styles, match());
 
@@ -286,7 +293,7 @@ public class AddActivity extends MemoActivity {
         paintChoice(segMemo, kind == KIND_MEMO, true);
         paintChoice(segCheck, kind == KIND_CHECK, true);
         paintChoice(styleBox, style == STYLE_BOX, false);
-        paintChoice(styleYesNo, style == STYLE_YESNO, false);
+        paintChoice(styleBase, style == STYLE_BASE, false);
         paintChoice(styleCustom, style == STYLE_CUSTOM, false);
         String day = due == null ? "" : DDay.label(due, LocalDate.now());
         advancedToggle.setText((advanced ? "고급 ▴" : "고급 ▾") + (advanced || due == null ? "" : "   " + day));
@@ -445,9 +452,9 @@ public class AddActivity extends MemoActivity {
         String date = due == null ? null : due.toString();
         boolean check = kind == KIND_CHECK;
         String on = null, off = null;
-        if (check && style == STYLE_YESNO) {
-            on = "있음";
-            off = "없음";
+        if (check && style == STYLE_BASE) {
+            on = baseOn;
+            off = baseOff;
         } else if (check && style == STYLE_CUSTOM) {
             on = onField.getText().toString().trim();
             off = offField.getText().toString().trim();
