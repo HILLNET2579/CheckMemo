@@ -33,7 +33,8 @@ final class Templates {
                 .put(State.fields("눌러서 체크해 보세요", true, null, null))
                 .put(State.fields("우산 (눌러서 상태를 바꿔요)", true, "있음", "없음"))
                 .put(State.fields("여행 숙소 (눌러서 상태를 바꿔요)", true, "확정", "미정"))
-                .put(State.fields("날짜를 넣으면 이렇게 보여요", true, null, null).put("in", 3))));
+                .put(State.fields("날짜를 넣으면 이렇게 보여요", true, null, null).put("in", 3))
+                .put(State.fields("일반 메모에도 날짜를 넣을 수 있어요", false, null, null).put("in", 7))));
         for (int i = 0; i < saved(l).length(); i++) if (saved(l).optJSONObject(i) != null) all.add(saved(l).optJSONObject(i));
         return all;
     }

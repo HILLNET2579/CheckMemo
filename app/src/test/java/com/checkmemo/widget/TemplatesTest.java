@@ -82,6 +82,9 @@ public class TemplatesTest {
         assertEquals("여행 숙소 (눌러서 상태를 바꿔요)", tour.getJSONObject(3).getString("text"));
         assertEquals("2027-01-02", tour.getJSONObject(4).getString("due"));
         assertFalse(tour.getJSONObject(4).has("in"));
+        assertEquals(6, tour.length());
+        assertFalse("a plain memo with a date", State.isCheck(tour.getJSONObject(5)));
+        assertEquals("2027-01-06", tour.getJSONObject(5).getString("due"));
     }
 
     @Test
