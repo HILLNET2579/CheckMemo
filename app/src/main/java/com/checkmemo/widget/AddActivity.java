@@ -235,13 +235,18 @@ public class AddActivity extends MemoActivity {
         advancedToggle = button("", soft);
         advancedToggle.setTextSize(14);
         advancedToggle.setGravity(Gravity.CENTER_VERTICAL);
-        advancedToggle.setPadding(0, 0, 0, 0);
+        advancedToggle.setMinWidth(dp(44));
+        advancedToggle.setPadding(dp(8), 0, dp(8), 0);
         advancedToggle.setOnClickListener(x -> {
             advanced = !advanced;
             Store.setAdvanced(this, advanced);
             refresh();
         });
-        panel.addView(advancedToggle, margins(0, 8, 0, 0));
+        // Only as wide as its words; they stay in line with the rest, and the touch shows a little around them
+        LinearLayout.LayoutParams narrow = wrap();
+        narrow.setMargins(-dp(8), dp(8), 0, 0);
+        panel.setClipToPadding(false);
+        panel.addView(advancedToggle, narrow);
         dayRow = choice("", 14);
         dayRow.setMinHeight(dp(44));
         dayRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -264,7 +269,12 @@ public class AddActivity extends MemoActivity {
         // The buttons stay in sight above the keyboard, and the rest scrolls
         ScrollView scroll = new ScrollView(this);
         scroll.addView(panel, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        window.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        // The scroll view cuts off what is outside it, so it is wider than the words by the room for the touch on 고급
+        panel.setPadding(dp(8), 0, dp(8), 0);
+        window.setClipToPadding(false);
+        LinearLayout.LayoutParams wide = margins(-8, 0, -8, 0);
+        wide.weight = 1;
+        window.addView(scroll, wide);
         window.addView(buttons, margins(0, 14, 0, 0));
         setContentView(window);
         refresh();
