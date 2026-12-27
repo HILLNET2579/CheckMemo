@@ -72,7 +72,8 @@ public class MenuActivity extends ScreenActivity {
         list.addView(group(
                 entry("내보내기", "모든 문서를 파일로 저장", this::askExport),
                 entry("불러오기", "내보낸 파일에서 문서 가져오기", this::askImport),
-                entry("드라이브 동기화", null, () -> startActivity(new Intent(this, SyncActivity.class)))), margins(0, 8, 0, 0));
+                // Until the Google API is set up (docs/google-drive-setup.md); then open SyncActivity here.
+                entry("드라이브 동기화", null, () -> toast("드라이브 동기화는 지원 예정이에요"))), margins(0, 8, 0, 0));
         setScreen(bar(back, title("설정"), null), list, null);
     }
 
