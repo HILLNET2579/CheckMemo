@@ -73,7 +73,7 @@ public class MenuActivity extends ScreenActivity {
                 entry("반응 속도", "꾹 누르기 " + Store.holdMs(this) + "ms", this::openHold)), margins(0, 8, 0, 0));
         list.addView(text("백업", 14, soft, true), margins(16, 28, 0, 0));
         list.addView(group(
-                entry("내보내기", "모든 문서와 저장한 테마를 파일로 저장", this::askExport),
+                entry("내보내기", "모든 문서와 저장한 템플릿, 테마를 파일로 저장", this::askExport),
                 entry("불러오기", "내보낸 파일에서 문서 가져오기", this::askImport),
                 // Until the Google API is set up (docs/google-drive-setup.md); then open SyncActivity here.
                 entry("드라이브 동기화", null, () -> toast("드라이브 동기화는 지원 예정이에요"))), margins(0, 8, 0, 0));
@@ -321,7 +321,7 @@ public class MenuActivity extends ScreenActivity {
         if (isFinishing() || isDestroyed()) return;
         int docs = file.optJSONArray("docs").length();
         danger(new AlertDialog.Builder(this).setTitle("문서 " + docs + "개, 항목 " + items + "개")
-                .setMessage("합치기: 지금 있는 문서에 파일의 내용을 더해요.\n\n바꾸기: 지금 있는 문서를 모두 지우고 파일의 내용만 남겨요. 되돌릴 수 없어요. 저장한 테마와 이름은 그대로 남아요.")
+                .setMessage("합치기: 지금 있는 문서에 파일의 내용을 더해요.\n\n바꾸기: 지금 있는 문서를 모두 지우고 파일의 내용만 남겨요. 되돌릴 수 없어요. 저장한 템플릿, 테마, 이름은 그대로 남아요.")
                 .setPositiveButton("합치기", (d, w) -> take(file, false))
                 .setNegativeButton("바꾸기", (d, w) -> take(file, true))
                 .setNeutralButton("취소", null).show(), AlertDialog.BUTTON_NEGATIVE);
@@ -336,7 +336,7 @@ public class MenuActivity extends ScreenActivity {
                 return true;
             });
             MemoWidget.updateAll(this);
-            toast(full[0] ? "일부 테마나 이름은 가득 차서 가져오지 못했어요" : "불러왔어요");
+            toast(full[0] ? "일부 템플릿, 테마, 이름은 가득 차서 가져오지 못했어요" : "불러왔어요");
         } catch (JSONException e) {
             toast("파일을 읽지 못했어요");
         }
