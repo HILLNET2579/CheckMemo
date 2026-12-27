@@ -13,15 +13,13 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsetsController;
-import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import java.util.function.Consumer;
+import org.json.JSONObject;
 
 /** A full screen of the app: a bar, a list that scrolls, and maybe a button at the bottom. It redraws when the data changes. */
 abstract class ScreenActivity extends MemoActivity {
@@ -87,20 +85,24 @@ abstract class ScreenActivity extends MemoActivity {
         if (c != null) c.setSystemBarsAppearance(Palette.contrast(backdrop(), 0xFF000000) > Palette.contrast(backdrop(), 0xFFFFFFFF) ? dark : 0, dark);
     }
 
-    void askName(String title, String name, String ok, Consumer<String> then) {
-        EditText field = field("문서 이름", DocPickActivity.NAME_MAX);
-        field.setText(name);
-        field.setSelection(field.getText().length());
-        FrameLayout pad = new FrameLayout(this);
-        pad.setPadding(dp(20), dp(12), dp(20), 0);
-        pad.addView(field);
-        font(new AlertDialog.Builder(this).setTitle(title).setView(pad).setNegativeButton("취소", null)
-                .setPositiveButton(ok, (x, w) -> {
-                    String to = field.getText().toString();
-                    if (to.trim().isEmpty()) toast("이름을 입력하세요");
-                    else then.accept(to);
-                }).show().getWindow().getDecorView());
-        field.requestFocus();
+    /** Keeps a document as a template under its name. One with that name is only replaced after a question. */
+    void saveTemplate(JSONObject doc) {
+        saveTemplate(doc, false);
+    }
+
+    private void saveTemplate(JSONObject doc, boolean replace) {
+        Templates.Saved[] result = {null};
+        Store.editLooks(this, l -> (result[0] = Templates.save(l, doc, replace)) == Templates.Saved.YES);
+        switch (result[0]) {
+            case YES: toast("템플릿으로 저장했어요"); break;
+            case EMPTY: toast("저장할 항목이 없어요"); break;
+            case FULL: toast("템플릿을 더 저장할 수 없어요"); break;
+            case EXISTS:
+                danger(new AlertDialog.Builder(this).setTitle("'" + doc.optString("name") + "' 템플릿을 바꿀까요?")
+                        .setMessage("저장한 항목이 이 문서의 항목으로 바뀌며, 되돌릴 수 없어요.")
+                        .setNegativeButton("취소", null)
+                        .setPositiveButton("바꾸기", (x, w) -> saveTemplate(doc, true)).show(), AlertDialog.BUTTON_POSITIVE);
+        }
     }
 
     /** A small rounded menu that opens from the upper right corner of its button. The trash icon makes an entry red. */

@@ -57,6 +57,13 @@ public class DocActivity extends ScreenActivity {
         LinearLayout undo = new LinearLayout(this);
         undo.addView(undoButton(R.drawable.ic_undo, R.string.undo, "undo", State.canUndo(doc)));
         undo.addView(undoButton(R.drawable.ic_redo, R.string.redo, "redo", State.canRedo(doc)));
+        View more = icon(R.drawable.ic_more, "문서 관리");
+        more.setOnClickListener(v -> popup(v, new String[]{"템플릿으로 저장"}, new int[]{R.drawable.ic_template}, new Runnable[]{() -> {
+            stopTyping();
+            JSONObject now = State.doc(Store.load(this), docId);
+            if (now != null) saveTemplate(now);
+        }}));
+        undo.addView(more);
         View back = icon(R.drawable.ic_back, "뒤로");
         back.setOnClickListener(v -> finish());
 

@@ -34,7 +34,7 @@ public class MainActivity extends ScreenActivity {
             public void move(int from, int to) {}
         });
         for (int i = 0; i < docs.length(); i++) rows.addRow(docRow(docs.optJSONObject(i)), null);
-        LinearLayout list = withAddRow(rows, docs.length() > 0, "새 문서", v -> askName("새 문서", "", "만들기", this::create));
+        LinearLayout list = withAddRow(rows, docs.length() > 0, "새 문서", v -> startActivity(new Intent(this, NewDocActivity.class)));
 
         TextView title = title("문서");
         title.setTextSize(30);
@@ -53,20 +53,14 @@ public class MainActivity extends ScreenActivity {
         row.addView(text(name, 17, ink, true), weight());
         row.addView(text(State.items(d).length() + "개", 15, soft, false), wrap());
         View more = icon(R.drawable.ic_more, name + " 관리");
-        more.setOnClickListener(v -> popup(v, new String[]{"수정", "삭제"}, new int[]{R.drawable.ic_edit, R.drawable.ic_trash}, new Runnable[]{() -> edit(id), () -> delete(d)}));
+        more.setOnClickListener(v -> popup(v, new String[]{"수정", "템플릿으로 저장", "삭제"},
+                new int[]{R.drawable.ic_edit, R.drawable.ic_template, R.drawable.ic_trash}, new Runnable[]{() -> edit(id), () -> saveTemplate(d), () -> delete(d)}));
         row.addView(more);
         return row;
     }
 
     private void edit(long id) {
         startActivity(new Intent(this, DocActivity.class).putExtra(MemoWidget.EXTRA_DOC, id));
-    }
-
-    private void create(String name) {
-        long[] id = {-1};
-        Store.edit(this, s -> (id[0] = State.addDoc(s, name, System.currentTimeMillis())) >= 0);
-        if (id[0] >= 0) edit(id[0]);
-        else toast("문서를 더 만들 수 없어요");
     }
 
     private void delete(JSONObject d) {

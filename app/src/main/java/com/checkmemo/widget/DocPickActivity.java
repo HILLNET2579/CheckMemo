@@ -1,13 +1,12 @@
 package com.checkmemo.widget;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.ViewGroup;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -16,6 +15,7 @@ import org.json.JSONObject;
 public class DocPickActivity extends MemoActivity {
 
     static final int NAME_MAX = 20;
+    private static final int NEW_DOC = 1;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -38,30 +38,24 @@ public class DocPickActivity extends MemoActivity {
             panel.addView(row, margins(0, 6, 0, 0));
         }
 
-        panel.addView(label("새 문서"), margins(0, 16, 0, 4));
-        LinearLayout add = new LinearLayout(this);
+        TextView add = press(text("＋  새 문서", 16, ink, false), 10);
         add.setGravity(Gravity.CENTER_VERTICAL);
-        EditText name = field("문서 이름", NAME_MAX);
-        add.addView(name, weight());
-        TextView ok = button("만들기", ink);
-        ok.setOnClickListener(v -> create(name.getText().toString()));
-        name.setOnEditorActionListener((v, action, event) -> {
-            create(name.getText().toString());
-            return true;
-        });
-        add.addView(ok, wrap());
-        panel.addView(add, margins(0, 0, 0, 6));
+        add.setMinHeight(dp(48));
+        add.setPadding(dp(14), 0, dp(14), 0);
+        add.setContentDescription("새 문서");
+        add.setOnClickListener(v -> startActivityForResult(new Intent(this, NewDocActivity.class).putExtra(MemoWidget.EXTRA_WIDGET, widgetId), NEW_DOC));
+        panel.addView(add, margins(0, 6, 0, 0));
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(panel, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(scroll);
     }
 
-    private void create(String name) {
-        long[] id = {-1};
-        Store.edit(this, s -> (id[0] = State.addDoc(s, name, System.currentTimeMillis())) >= 0);
-        if (id[0] >= 0) show(id[0]);
-        else Toast.makeText(this, name.trim().isEmpty() ? "이름을 입력하세요" : "문서를 더 만들 수 없어요", Toast.LENGTH_SHORT).show();
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        // The widget shows the new document already
+        if (request == NEW_DOC && result == RESULT_OK) finish();
     }
 
     private void show(long docId) {

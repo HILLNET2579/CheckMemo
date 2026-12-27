@@ -42,6 +42,14 @@
             android:windowSoftInputMode="stateVisible|adjustResize" />
 
         <activity
+            android:name=".NewDocActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/MemoDialog"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+
+        <activity
             android:name=".DocPickActivity"
             android:exported="false"
             android:excludeFromRecents="true"
