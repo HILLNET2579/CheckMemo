@@ -19,11 +19,13 @@ import android.widget.Toast;
 import org.json.JSONObject;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The input window of +, and of a row tap in edit mode.
  * Top: plain memo or checklist. For a checklist: the check style (default, 있음/없음, custom),
- * and for custom the words shown when checked and unchecked.
+ * and for custom the words shown when checked and unchecked, with the pairs that were saved.
  */
 public class AddActivity extends MemoActivity {
 
@@ -31,7 +33,6 @@ public class AddActivity extends MemoActivity {
 
     private static final int KIND_MEMO = 0, KIND_CHECK = 1;
     private static final int STYLE_BOX = 0, STYLE_YESNO = 1, STYLE_CUSTOM = 2;
-    private static final int LABEL_MAX = 6;
 
     private int kind, style;
     private long editId = -1, docId;
@@ -42,6 +43,23 @@ public class AddActivity extends MemoActivity {
     private TextView advancedToggle, dayRow;
     private EditText content, onField, offField;
     private View checkSection, customSection;
+
+    /** The saved pairs of words, and those removed since the window opened, the last one at the end. */
+    private Wrap pairs;
+    private View pairsBar;
+    private TextView pairsEdit, pairsUndo, pairError;
+    private boolean removing;
+    private final List<Removed> removed = new ArrayList<>();
+
+    private static final class Removed {
+        final int at;
+        final JSONObject pair;
+
+        Removed(int at, JSONObject pair) {
+            this.at = at;
+            this.pair = pair;
+        }
+    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -71,6 +89,12 @@ public class AddActivity extends MemoActivity {
                 offText = off == null ? "" : off;
             }
             if (kind == KIND_MEMO) style = clampStyle(Store.lastStyle(this));
+        }
+
+        if (onText.isEmpty() && offText.isEmpty()) {
+            JSONObject l = Store.looks(this);
+            onText = Looks.lastWord(l, true);
+            offText = Looks.lastWord(l, false);
         }
 
         LinearLayout panel = panel();
@@ -124,16 +148,50 @@ public class AddActivity extends MemoActivity {
 
         // custom words
         LinearLayout custom = new LinearLayout(this);
-        custom.setOrientation(LinearLayout.HORIZONTAL);
-        onField = field("확정", LABEL_MAX);
-        offField = field("미정", LABEL_MAX);
+        custom.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.addView(label("저장한 이름"), weight());
+        pairsUndo = small("되돌리기", this::undoRemove);
+        pairsEdit = small("편집", () -> {
+            removing = !removing;
+            showPairs();
+        });
+        bar.addView(pairsUndo, wrap());
+        bar.addView(pairsEdit, wrap());
+        pairsBar = bar;
+        custom.addView(bar, margins(0, 6, 0, 0));
+        pairs = new Wrap(this, dp(8));
+        custom.addView(pairs, match());
+
+        LinearLayout fields = new LinearLayout(this);
+        onField = field("확정", Looks.WORD_MAX);
+        offField = field("미정", Looks.WORD_MAX);
         onField.setText(onText);
         offField.setText(offText);
-        custom.addView(column("체크 시", onField, "예: 완료, 있음, O"), weight());
-        custom.addView(column("해제 시", offField, "예: 미완, 없음, X"), weightGap());
+        TextWatcher typed = new TextWatcher() {
+            public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
+            public void onTextChanged(CharSequence c, int a, int b, int d) {}
+            public void afterTextChanged(Editable e) {
+                pairError.setVisibility(View.GONE);
+                paintPairs();
+            }
+        };
+        onField.addTextChangedListener(typed);
+        offField.addTextChangedListener(typed);
+        fields.addView(column("체크 시", onField, "예: 완료, 있음, O"), weight());
+        fields.addView(column("해제 시", offField, "예: 미완, 없음, X"), weightGap());
+        custom.addView(fields, match());
+        TextView keep = small("＋ 이 이름 저장", this::savePair);
+        keep.setContentDescription("이 이름 저장");
+        custom.addView(keep, wrap());
+        pairError = text("두 이름을 모두 입력하세요", 12, error, false);
+        pairError.setVisibility(View.GONE);
+        custom.addView(pairError, margins(2, 0, 0, 0));
         check.addView(custom, margins(0, 4, 0, 0));
         checkSection = check;
         customSection = custom;
+        showPairs();
         panel.addView(check, match());
 
         // target date
@@ -191,6 +249,79 @@ public class AddActivity extends MemoActivity {
         dayRow.setVisibility(advanced ? View.VISIBLE : View.GONE);
         checkSection.setVisibility(kind == KIND_CHECK ? View.VISIBLE : View.GONE);
         customSection.setVisibility(kind == KIND_CHECK && style == STYLE_CUSTOM ? View.VISIBLE : View.GONE);
+    }
+
+    // ---- the saved pairs of words ----
+
+    /** A quiet button inside the window. */
+    private TextView small(String s, Runnable tap) {
+        TextView b = button(s, soft);
+        b.setTextSize(14);
+        b.setOnClickListener(v -> tap.run());
+        return b;
+    }
+
+    private void showPairs() {
+        JSONObject l = Store.looks(this);
+        int count = Looks.words(l).length();
+        if (count == 0) removing = false;
+        pairs.removeAllViews();
+        for (int i = 0; i < count; i++) {
+            int at = i;
+            JSONObject p = Looks.words(l).optJSONObject(i);
+            String on = p == null ? "" : p.optString("on"), off = p == null ? "" : p.optString("off");
+            TextView v = choice(on + "/" + off + (removing ? "  ✕" : ""), 13);
+            v.setPadding(dp(12), dp(6), dp(12), dp(6));
+            v.setTag(p);
+            if (removing) v.setContentDescription(on + "/" + off + " 삭제");
+            v.setOnClickListener(x -> {
+                if (removing) {
+                    removePair(at);
+                } else {
+                    onField.setText(on);
+                    offField.setText(off);
+                }
+            });
+            pairs.addView(font(v));
+        }
+        pairs.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
+        pairsBar.setVisibility(count > 0 || !removed.isEmpty() ? View.VISIBLE : View.GONE);
+        pairsEdit.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
+        pairsEdit.setText(removing ? "완료" : "편집");
+        pairsUndo.setVisibility(removed.isEmpty() ? View.GONE : View.VISIBLE);
+        paintPairs();
+    }
+
+    /** Marks the pair that is in the fields. */
+    private void paintPairs() {
+        String on = onField.getText().toString().trim(), off = offField.getText().toString().trim();
+        for (int i = 0; i < pairs.getChildCount(); i++) {
+            TextView v = (TextView) pairs.getChildAt(i);
+            JSONObject p = (JSONObject) v.getTag();
+            paintChoice(v, !removing && p != null && p.optString("on").equals(on) && p.optString("off").equals(off), false);
+        }
+    }
+
+    private void removePair(int at) {
+        JSONObject[] gone = {null};
+        Store.editLooks(this, l -> (gone[0] = Looks.removeWords(l, at)) != null);
+        if (gone[0] != null) removed.add(new Removed(at, gone[0]));
+        showPairs();
+    }
+
+    private void undoRemove() {
+        Removed last = removed.remove(removed.size() - 1);
+        Store.editLooks(this, l -> Looks.putBack(l, last.at, last.pair));
+        showPairs();
+    }
+
+    private void savePair() {
+        Looks.Added[] result = {null};
+        Store.editLooks(this, l -> (result[0] = Looks.addWords(l, onField.getText().toString(), offField.getText().toString())) == Looks.Added.YES);
+        if (result[0] == Looks.Added.BLANK) pairError.setVisibility(View.VISIBLE);
+        else if (result[0] == Looks.Added.KNOWN) toast("이미 있는 이름이에요");
+        else if (result[0] == Looks.Added.FULL) toast("이름을 더 저장할 수 없어요");
+        showPairs();
     }
 
     /** The D-day window: the date, and whether the item is deleted after it. */
@@ -283,6 +414,12 @@ public class AddActivity extends MemoActivity {
             return;
         }
         Store.remember(this, kind, style);
+        if (check && style == STYLE_CUSTOM) {
+            Store.editLooks(this, l -> {
+                Looks.remember(l, onWord, offWord);
+                return true;
+            });
+        }
         MemoWidget.updateAll(this);
         finish();
     }
