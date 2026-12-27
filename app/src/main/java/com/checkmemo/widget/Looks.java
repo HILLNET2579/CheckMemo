@@ -17,6 +17,8 @@ final class Looks {
 
     static final int MAX_THEMES = 30;
     static final int NAME_MAX = 20;
+    static final int MAX_WORDS = 20;
+    static final int WORD_MAX = 6;
     static final String FIRST = "0";
     private static final String NEW_NAME = "내 테마 ";
     private static final String[] COLORS = {"ground", "ink", "accent"};
@@ -139,5 +141,65 @@ final class Looks {
     /** The settings of a widget after one change. The others stay as they are shown now. */
     static JSONObject change(JSONObject l, JSONObject own, String key, Object value) throws JSONException {
         return look(l, own).put(key, value);
+    }
+
+    // ---- pairs of words for checked and unchecked ----
+
+    enum Added { YES, BLANK, KNOWN, FULL }
+
+    static JSONArray words(JSONObject l) {
+        return l.optJSONArray("words");
+    }
+
+    private static JSONObject pair(String on, String off) throws JSONException {
+        return new JSONObject().put("on", cut(on, WORD_MAX)).put("off", cut(off, WORD_MAX));
+    }
+
+    private static boolean known(JSONObject l, JSONObject pair) {
+        String on = pair.optString("on"), off = pair.optString("off");
+        for (int i = 0; i < words(l).length(); i++) {
+            JSONObject p = words(l).optJSONObject(i);
+            if (p != null && p.optString("on").equals(on) && p.optString("off").equals(off)) return true;
+        }
+        // this pair has a button of its own
+        return on.equals("있음") && off.equals("없음");
+    }
+
+    static Added addWords(JSONObject l, String on, String off) throws JSONException {
+        JSONObject p = pair(on, off);
+        if (p.getString("on").isEmpty() || p.getString("off").isEmpty()) return Added.BLANK;
+        if (known(l, p)) return Added.KNOWN;
+        if (words(l).length() >= MAX_WORDS) return Added.FULL;
+        words(l).put(p);
+        return Added.YES;
+    }
+
+    /** Returns the pair that was removed, or null. */
+    static JSONObject removeWords(JSONObject l, int at) {
+        return (JSONObject) words(l).remove(at);
+    }
+
+    /** Undoes removeWords(). Returns false when the pair is there again, or the list is full. */
+    static boolean putBack(JSONObject l, int at, JSONObject pair) throws JSONException {
+        if (known(l, pair) || words(l).length() >= MAX_WORDS) return false;
+        JSONArray next = new JSONArray();
+        int to = Math.min(at, words(l).length());
+        for (int i = 0; i <= words(l).length(); i++) {
+            if (i == to) next.put(pair);
+            if (i < words(l).length()) next.put(words(l).get(i));
+        }
+        l.put("words", next);
+        return true;
+    }
+
+    /** Keeps the pair that was used last, for the next item. */
+    static void remember(JSONObject l, String on, String off) throws JSONException {
+        JSONObject p = pair(on, off);
+        if (!p.getString("on").isEmpty() || !p.getString("off").isEmpty()) l.put("last", p);
+    }
+
+    static String lastWord(JSONObject l, boolean on) {
+        JSONObject last = l.optJSONObject("last");
+        return last == null ? "" : last.optString(on ? "on" : "off");
     }
 }

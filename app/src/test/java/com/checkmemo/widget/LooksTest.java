@@ -123,4 +123,63 @@ public class LooksTest {
         for (String bad : new String[]{"", "oops", "{}", "{\"themes\":3,\"words\":[]}"}) assertNull(bad, Looks.read(bad));
         assertNotNull(Looks.read(Looks.empty().toString()));
     }
+
+    private static String pairs(JSONObject l) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < Looks.words(l).length(); i++) {
+            JSONObject p = Looks.words(l).optJSONObject(i);
+            out.append(p.optString("on")).append('/').append(p.optString("off")).append(' ');
+        }
+        return out.toString().trim();
+    }
+
+    @Test
+    public void aPairIsSavedOnce() throws Exception {
+        JSONObject l = Looks.empty();
+        assertEquals(Looks.Added.YES, Looks.addWords(l, "확정", "미정"));
+        assertEquals(Looks.Added.KNOWN, Looks.addWords(l, " 확정 ", "미정"));
+        assertEquals(Looks.Added.KNOWN, Looks.addWords(l, "있음", "없음"));
+        assertEquals(Looks.Added.BLANK, Looks.addWords(l, "확정", " "));
+        assertEquals("the other way round is another pair", Looks.Added.YES, Looks.addWords(l, "미정", "확정"));
+        assertEquals("확정/미정 미정/확정", pairs(l));
+    }
+
+    @Test
+    public void pairsHaveALimit() throws Exception {
+        JSONObject l = Looks.empty();
+        for (int i = 0; i < Looks.MAX_WORDS; i++) assertEquals(Looks.Added.YES, Looks.addWords(l, "a" + i, "b"));
+        assertEquals(Looks.Added.FULL, Looks.addWords(l, "x", "y"));
+    }
+
+    @Test
+    public void removedPairsComeBackToTheirPlace() throws Exception {
+        JSONObject l = Looks.empty();
+        for (String w : new String[]{"a", "b", "c"}) Looks.addWords(l, w, "x");
+        JSONObject a = Looks.removeWords(l, 0), b = Looks.removeWords(l, 0);
+        assertEquals("c/x", pairs(l));
+        assertTrue(Looks.putBack(l, 0, b));
+        assertTrue(Looks.putBack(l, 0, a));
+        assertEquals("a/x b/x c/x", pairs(l));
+        assertNull(Looks.removeWords(l, 9));
+    }
+
+    @Test
+    public void aPairThatWasSavedAgainDoesNotComeBackTwice() throws Exception {
+        JSONObject l = Looks.empty();
+        Looks.addWords(l, "a", "x");
+        JSONObject a = Looks.removeWords(l, 0);
+        Looks.addWords(l, "a", "x");
+        assertFalse(Looks.putBack(l, 0, a));
+        assertEquals("a/x", pairs(l));
+    }
+
+    @Test
+    public void theLastPairIsRemembered() throws Exception {
+        JSONObject l = Looks.empty();
+        assertEquals("", Looks.lastWord(l, true));
+        Looks.remember(l, "확정", "");
+        Looks.remember(l, " ", "");
+        assertEquals("확정", Looks.lastWord(l, true));
+        assertEquals("", Looks.lastWord(l, false));
+    }
 }
