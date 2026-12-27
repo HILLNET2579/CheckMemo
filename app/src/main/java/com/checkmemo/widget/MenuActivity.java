@@ -63,7 +63,7 @@ public class MenuActivity extends ScreenActivity {
         LinearLayout list = column();
         list.addView(text("앱 설정", 14, soft, true), margins(16, 12, 0, 0));
         list.addView(group(
-                entry("테마 설정", null, () -> startActivity(new Intent(this, ThemeActivity.class))),
+                entry("기본 설정", "테마, 글자 크기, 체크한 항목", () -> startActivity(new Intent(this, LookActivity.class))),
                 entry("스와이프 설정", "← " + name(Store.swipe(this, true)) + "   → " + name(Store.swipe(this, false)), this::openSwipe),
                 entry("항목 버튼 표시", buttons(), this::openButtons),
                 entry("기본 체크 이름", Looks.base(Store.looks(this), true) + "/" + Looks.base(Store.looks(this), false), this::openBase),
@@ -165,28 +165,10 @@ public class MenuActivity extends ScreenActivity {
         p.addView(text("스와이프 설정", 18, ink, true), match());
         int[] actions = {Store.SWIPE_DELETE, Store.SWIPE_EDIT, Store.SWIPE_NONE};
         String[] names = {name(actions[0]), name(actions[1]), name(actions[2])};
-        choices(p, "왼쪽으로 밀기", names, actions, now, 0);
-        choices(p, "오른쪽으로 밀기", names, actions, now, 1);
-        choices(p, "미는 거리", new String[]{"짧게", "보통", "길게"}, new int[]{20, 30, 45}, now, 2);
+        choices(p, "왼쪽으로 밀기", names, actions, now[0], v -> now[0] = v);
+        choices(p, "오른쪽으로 밀기", names, actions, now[1], v -> now[1] = v);
+        choices(p, "미는 거리", new String[]{"짧게", "보통", "길게"}, new int[]{20, 30, 45}, now[2], v -> now[2] = v);
         window(p, () -> Store.setSwipe(this, now[0], now[1], now[2]));
-    }
-
-    /** A row of choices that sets now[at]. */
-    private void choices(LinearLayout to, String title, String[] names, int[] values, int[] now, int at) {
-        to.addView(label(title), margins(0, 14, 0, 6));
-        LinearLayout row = new LinearLayout(this);
-        TextView[] all = new TextView[names.length];
-        for (int i = 0; i < names.length; i++) {
-            int value = values[i];
-            all[i] = choice(names[i], 14);
-            all[i].setOnClickListener(v -> {
-                now[at] = value;
-                for (int k = 0; k < all.length; k++) paintChoice(all[k], values[k] == value, false);
-            });
-            paintChoice(all[i], value == now[at], false);
-            row.addView(all[i], i == 0 ? weight() : weightGap());
-        }
-        to.addView(row, match());
     }
 
     private void openHold() {

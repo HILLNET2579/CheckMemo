@@ -24,6 +24,8 @@ import android.widget.Toast;
 
 import org.json.JSONException;
 
+import java.util.function.IntConsumer;
+
 /** The colors of the theme, of the app or of the widget that opened the window, and the small views that every screen is built from. */
 abstract class MemoActivity extends Activity {
 
@@ -130,6 +132,24 @@ abstract class MemoActivity extends Activity {
         return press(v, 10);
     }
 
+    /** A title and a row of choices below it, with the one that is chosen now. */
+    void choices(LinearLayout to, String title, String[] names, int[] values, int now, IntConsumer pick) {
+        to.addView(label(title), margins(0, 14, 0, 6));
+        LinearLayout row = new LinearLayout(this);
+        TextView[] all = new TextView[names.length];
+        for (int i = 0; i < names.length; i++) {
+            int value = values[i];
+            all[i] = choice(names[i], 14);
+            all[i].setOnClickListener(v -> {
+                for (int k = 0; k < all.length; k++) paintChoice(all[k], values[k] == value, false);
+                pick.accept(value);
+            });
+            paintChoice(all[i], value == now, false);
+            row.addView(all[i], i == 0 ? weight() : weightGap());
+        }
+        to.addView(row, match());
+    }
+
     void paintChoice(TextView v, boolean on, boolean inSegment) {
         if (on) {
             v.setBackground(round(accent, dp(inSegment ? 9 : 10), 0, 0));
@@ -215,20 +235,29 @@ abstract class MemoActivity extends Activity {
 
     /** Gives the app, or the widget that opened this window, a theme. */
     void useTheme(String ref) {
-        if (widgetId == 0) {
-            Store.editLooks(this, l -> Looks.setApp(l, ref));
-        } else {
-            changeWidget("theme", ref);
+        if (widgetId != 0) {
+            useLook("theme", ref);
+            return;
         }
+        Store.editLooks(this, l -> Looks.setApp(l, ref));
         MemoWidget.updateAll(this);
     }
 
-    private void changeWidget(String key, Object value) {
+    /** Changes one setting of the widget that opened this window, or of the app. */
+    void useLook(String key, Object value) {
         try {
-            Store.setWidgetLook(this, widgetId, Looks.change(Store.looks(this), Store.widgetLook(this, widgetId), key, value));
+            if (widgetId == 0) {
+                Store.editLooks(this, l -> {
+                    Looks.setDefault(l, key, value);
+                    return true;
+                });
+            } else {
+                Store.setWidgetLook(this, widgetId, Looks.change(Store.looks(this), Store.widgetLook(this, widgetId), key, value));
+            }
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
+        MemoWidget.updateAll(this);
     }
 
     static int withAlpha(int color, float a) {

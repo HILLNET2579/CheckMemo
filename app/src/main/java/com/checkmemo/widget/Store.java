@@ -108,6 +108,17 @@ final class Store {
         prefs(ctx).edit().putString("look_" + widgetId, own == null ? null : own.toString()).apply();
     }
 
+    /** How many of the widgets have settings of their own. */
+    static int ownLooks(Context ctx, int[] widgetIds) {
+        int n = 0;
+        for (int id : widgetIds) if (widgetLook(ctx, id) != null) n++;
+        return n;
+    }
+
+    static void followAll(Context ctx, int[] widgetIds) {
+        for (int id : widgetIds) setWidgetLook(ctx, id, null);
+    }
+
     /** What a widget shows; 0 stands for the app. */
     static JSONObject look(Context ctx, int widgetId) {
         try {
