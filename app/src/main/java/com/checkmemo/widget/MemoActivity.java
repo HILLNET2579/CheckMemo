@@ -145,7 +145,11 @@ abstract class MemoActivity extends Activity {
                 pick.accept(value);
             });
             paintChoice(all[i], value == now, false);
-            row.addView(all[i], i == 0 ? weight() : weightGap());
+            // Large text breaks into two lines, and all of them stay as high as the highest
+            all[i].setMaxLines(2);
+            LinearLayout.LayoutParams p = i == 0 ? weight() : weightGap();
+            p.height = ViewGroup.LayoutParams.MATCH_PARENT;
+            row.addView(all[i], p);
         }
         to.addView(row, match());
     }
@@ -257,6 +261,7 @@ abstract class MemoActivity extends Activity {
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
+        if (key.equals("checked")) Store.fold(this, widgetId);
         MemoWidget.updateAll(this);
     }
 

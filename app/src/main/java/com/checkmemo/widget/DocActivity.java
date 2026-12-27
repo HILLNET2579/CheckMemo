@@ -146,6 +146,8 @@ public class DocActivity extends ScreenActivity {
 
         LocalDate due = DDay.due(it), today = LocalDate.now();
         String day = due == null ? null : DDay.label(due, today, dayStyle);
+        // As in the widget: a whole date is long, and stands below the words
+        boolean below = day != null && dayStyle == DDay.DATE;
         boolean check = State.isCheck(it), on = it.optBoolean("check");
         if (check) {
             String word = State.word(it, on);
@@ -160,21 +162,24 @@ public class DocActivity extends ScreenActivity {
             touch.setContentDescription(words + ", " + (word != null ? word : on ? "체크됨" : "체크 안 됨"));
             touch.setOnClickListener(v -> run("toggle", id));
             row.addView(press(touch, 10), end(word != null ? 10 : 4));
-        } else if (day != null) {
+        } else if (day != null && !below) {
             row.addView(tag(day, today.equals(due)), end(10));
         }
+        LinearLayout middle = column();
+        row.addView(middle, weight());
         if (id == typingId) {
             typing = typingField(words, 16);
-            row.addView(typing, weight());
+            middle.addView(typing, match());
         } else {
             TextView text = text(words, 16, on ? soft : ink, false);
             if (on && strike) text.setText(MemoWidget.struck(words));
             text.setMinHeight(dp(44));
             text.setGravity(Gravity.CENTER_VERTICAL);
             text.setOnClickListener(v -> type(id));
-            row.addView(text, weight());
+            middle.addView(text, match());
         }
-        if (check && day != null) row.addView(text(day, 15, soft, true), end(2));
+        if (below) middle.addView(text(day, 13, today.equals(due) ? ink : soft, true), match());
+        else if (check && day != null) row.addView(text(day, 15, soft, true), end(2));
 
         ImageView pencil = control(R.drawable.ic_edit, "수정, " + words), delete = control(R.drawable.ic_trash, "삭제, " + words);
         pencil.setOnClickListener(v -> input(id));

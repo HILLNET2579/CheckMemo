@@ -79,7 +79,7 @@ public class MemoWidget extends AppWidgetProvider {
         if (ids.length > 0) wakeAtMidnight(ctx);
     }
 
-    /** The D-day labels change with the date. Not an exact alarm: it may come a little late while the phone sleeps. */
+    /** The labels of dates change with the date. Not an exact alarm: it may come a little late while the phone sleeps. */
     private static void wakeAtMidnight(Context ctx) {
         PendingIntent wake = PendingIntent.getBroadcast(ctx, 0, new Intent(ctx, MemoWidget.class).setAction(ACTION_NEW_DAY),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -221,17 +221,22 @@ public class MemoWidget extends AppWidgetProvider {
         size(r, R.id.text, TEXT[size]);
         size(r, R.id.dday_right, TEXT[size]);
         size(r, R.id.dday_left, TAG[size]);
+        size(r, R.id.dday_below, TAG[size]);
         size(r, R.id.tag, TAG[size]);
         r.setInt(R.id.row, "setMinimumHeight", px(ctx, ROW[size]));
         LocalDate due = DDay.due(it), today = LocalDate.now();
         String dday = due == null ? "" : DDay.label(due, today, day);
-        // a plain memo has it in a box before the words, and a check item has faint words at the end
-        boolean check = State.isCheck(it), now = today.equals(due);
-        r.setViewVisibility(R.id.dday_left, due != null && !check ? View.VISIBLE : View.GONE);
+        // a plain memo has it in a box before the words, and a check item has faint words at the end.
+        // A whole date is long, and stands below the words so that they keep their room
+        boolean check = State.isCheck(it), now = today.equals(due), below = due != null && day == DDay.DATE;
+        r.setViewVisibility(R.id.dday_below, below ? View.VISIBLE : View.GONE);
+        r.setTextViewText(R.id.dday_below, dday);
+        t.color(r, R.id.dday_below, "setTextColor", now ? Th.INK : Th.SOFT);
+        r.setViewVisibility(R.id.dday_left, due != null && !below && !check ? View.VISIBLE : View.GONE);
         r.setTextViewText(R.id.dday_left, dday);
         t.background(r, R.id.dday_left, now ? Th.TAG_ON : Th.TAG_OFF, now ? Th.ACCENT : Th.TRACK);
         t.color(r, R.id.dday_left, "setTextColor", now ? Th.ON_ACCENT : Th.INK);
-        r.setViewVisibility(R.id.dday_right, due != null && check ? View.VISIBLE : View.GONE);
+        r.setViewVisibility(R.id.dday_right, due != null && !below && check ? View.VISIBLE : View.GONE);
         r.setTextViewText(R.id.dday_right, dday);
         t.color(r, R.id.dday_right, "setTextColor", Th.SOFT);
         // only a check item answers to a tap
@@ -240,6 +245,9 @@ public class MemoWidget extends AppWidgetProvider {
             r.setViewVisibility(R.id.box, View.GONE);
             r.setViewVisibility(R.id.tag, View.GONE);
             t.color(r, R.id.text, "setTextColor", Th.INK);
+            // The view may have shown a check item before, and would still tick it
+            r.setOnClickFillInIntent(R.id.row, new Intent());
+            r.setContentDescription(R.id.row, text + (due == null ? "" : ", " + dday));
             return r;
         }
         boolean on = it.optBoolean("check");
@@ -287,8 +295,9 @@ public class MemoWidget extends AppWidgetProvider {
         boolean canUp = index > 0, canDown = index < count - 1;
         r.setInt(R.id.up, "setImageAlpha", canUp ? 255 : 70);
         r.setInt(R.id.down, "setImageAlpha", canDown ? 255 : 70);
-        if (canUp) r.setOnClickFillInIntent(R.id.up, fill("up", id));
-        if (canDown) r.setOnClickFillInIntent(R.id.down, fill("down", id));
+        // Always set: the view may have shown another item before, and would still move that one
+        r.setOnClickFillInIntent(R.id.up, canUp ? fill("up", id) : new Intent());
+        r.setOnClickFillInIntent(R.id.down, canDown ? fill("down", id) : new Intent());
         return r;
     }
 

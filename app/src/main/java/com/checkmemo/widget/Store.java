@@ -106,6 +106,7 @@ final class Store {
     /** own: null to follow the app. */
     static void setWidgetLook(Context ctx, int widgetId, JSONObject own) {
         prefs(ctx).edit().putString("look_" + widgetId, own == null ? null : own.toString()).apply();
+        if (own == null) fold(ctx, widgetId);
     }
 
     /** How many of the widgets have settings of their own. */
@@ -183,6 +184,15 @@ final class Store {
 
     static void toggleWidgetOpen(Context ctx, int widgetId) {
         prefs(ctx).edit().putBoolean("open_" + widgetId, !widgetOpen(ctx, widgetId)).apply();
+    }
+
+    /** Hides the checked items again that a widget, or with 0 every widget, shows for now. */
+    static void fold(Context ctx, int widgetId) {
+        SharedPreferences.Editor e = prefs(ctx).edit();
+        for (String key : prefs(ctx).getAll().keySet()) {
+            if (widgetId == 0 ? key.startsWith("open_") : key.equals("open_" + widgetId)) e.remove(key);
+        }
+        e.apply();
     }
 
     static void forgetWidget(Context ctx, int widgetId) {

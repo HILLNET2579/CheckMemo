@@ -19,6 +19,8 @@ import org.json.JSONObject;
  */
 public class LookActivity extends MemoActivity {
 
+    private ScrollView scroll;
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -73,9 +75,11 @@ public class LookActivity extends MemoActivity {
         buttons.addView(close, wrap());
         panel.addView(buttons, margins(0, 14, 0, 0));
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(panel, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        setContentView(scroll);
+        int y = scroll == null ? 0 : scroll.getScrollY();
+        ScrollView now = scroll = new ScrollView(this);
+        now.addView(panel, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        setContentView(now);
+        now.post(() -> now.scrollTo(0, y));
     }
 
     private void set(String key, Object value) {

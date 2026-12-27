@@ -209,6 +209,8 @@ public class NewDocActivity extends MemoActivity {
     }
 
     private void make() {
+        // A second tap may still arrive while the window closes
+        if (isFinishing()) return;
         String words = name.getText().toString();
         if (words.trim().isEmpty()) {
             nameError.setVisibility(View.VISIBLE);
