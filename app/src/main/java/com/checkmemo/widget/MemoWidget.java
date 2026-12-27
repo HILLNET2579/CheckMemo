@@ -168,8 +168,9 @@ public class MemoWidget extends AppWidgetProvider {
             }
         } else {
             int checked = look.optInt("checked"), count = Looks.checkedCount(items);
+            int day = Looks.day(Store.looks(ctx));
             boolean open = Store.widgetOpen(ctx, widgetId);
-            for (JSONObject it : Looks.arrange(items, checked, open)) rows.addItem(it.optLong("id"), row(ctx, it, t, size, look.optBoolean("strike")));
+            for (JSONObject it : Looks.arrange(items, checked, open)) rows.addItem(it.optLong("id"), row(ctx, it, t, size, look.optBoolean("strike"), day));
             if (checked == Looks.HIDE && count > 0) rows.addItem(FOLD_ROW_ID, foldRow(ctx, count, open, t, size));
         }
         v.setRemoteAdapter(R.id.list, rows.build());
@@ -213,7 +214,7 @@ public class MemoWidget extends AppWidgetProvider {
         return s;
     }
 
-    private static RemoteViews row(Context ctx, JSONObject it, Th t, int size, boolean strike) {
+    private static RemoteViews row(Context ctx, JSONObject it, Th t, int size, boolean strike, int day) {
         RemoteViews r = new RemoteViews(ctx.getPackageName(), R.layout.item);
         String text = it.optString("text");
         r.setTextViewText(R.id.text, text);
@@ -223,7 +224,7 @@ public class MemoWidget extends AppWidgetProvider {
         size(r, R.id.tag, TAG[size]);
         r.setInt(R.id.row, "setMinimumHeight", px(ctx, ROW[size]));
         LocalDate due = DDay.due(it), today = LocalDate.now();
-        String dday = due == null ? "" : DDay.label(due, today);
+        String dday = due == null ? "" : DDay.label(due, today, day);
         // a plain memo has it in a box before the words, and a check item has faint words at the end
         boolean check = State.isCheck(it), now = today.equals(due);
         r.setViewVisibility(R.id.dday_left, due != null && !check ? View.VISIBLE : View.GONE);

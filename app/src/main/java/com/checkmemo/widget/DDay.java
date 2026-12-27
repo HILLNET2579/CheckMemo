@@ -21,8 +21,15 @@ final class DDay {
         }
     }
 
-    static String label(LocalDate due, LocalDate today) {
+    /** How a date is shown: D-3, the days left in words, or the date itself. */
+    static final int COUNT = 0, LEFT = 1, DATE = 2;
+
+    static String label(LocalDate due, LocalDate today, int style) {
         long days = ChronoUnit.DAYS.between(today, due);
+        if (style == DATE) {
+            return (due.getYear() == today.getYear() ? "" : due.getYear() + "년 ") + due.getMonthValue() + "월 " + due.getDayOfMonth() + "일";
+        }
+        if (style == LEFT) return days == 0 ? "오늘" : days > 0 ? days + "일 남음" : -days + "일 지남";
         return days == 0 ? "D-DAY" : days > 0 ? "D-" + days : "D+" + -days;
     }
 

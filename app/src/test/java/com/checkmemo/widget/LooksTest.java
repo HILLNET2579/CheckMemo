@@ -306,4 +306,14 @@ public class LooksTest {
         Looks.setDefault(l, "size", 9);
         assertEquals(Looks.NORMAL, Looks.look(l, null).getInt("size"));
     }
+
+    @Test
+    public void theDateStyleStartsAsItWas() throws Exception {
+        JSONObject l = Looks.empty();
+        assertEquals(DDay.COUNT, Looks.day(l));
+        Looks.setDefault(l, "day", DDay.DATE);
+        assertEquals(DDay.DATE, Looks.day(l));
+        Looks.setDefault(l, "day", 7);
+        assertEquals(DDay.COUNT, Looks.day(l));
+    }
 }

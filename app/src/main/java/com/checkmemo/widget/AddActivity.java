@@ -295,9 +295,9 @@ public class AddActivity extends MemoActivity {
         paintChoice(styleBox, style == STYLE_BOX, false);
         paintChoice(styleBase, style == STYLE_BASE, false);
         paintChoice(styleCustom, style == STYLE_CUSTOM, false);
-        String day = due == null ? "" : DDay.label(due, LocalDate.now());
+        String day = due == null ? "" : left(due);
         advancedToggle.setText((advanced ? "고급 ▴" : "고급 ▾") + (advanced || due == null ? "" : "   " + day));
-        dayRow.setText(due == null ? "D-day   설정 안 함  ›" : "D-day   " + due + " (" + day + ")" + (autoDelete ? ", 자동 삭제" : "") + "  ›");
+        dayRow.setText(due == null ? "날짜   설정 안 함  ›" : "날짜   " + due + " (" + day + ")" + (autoDelete ? ", 자동 삭제" : "") + "  ›");
         dayRow.setVisibility(advanced ? View.VISIBLE : View.GONE);
         checkSection.setVisibility(kind == KIND_CHECK ? View.VISIBLE : View.GONE);
         customSection.setVisibility(kind == KIND_CHECK && style == STYLE_CUSTOM ? View.VISIBLE : View.GONE);
@@ -379,12 +379,18 @@ public class AddActivity extends MemoActivity {
         showPairs();
     }
 
-    /** The D-day window: the date, and whether the item is deleted after it. */
+    /** The date in the chosen style. Next to the date itself it is the days that are left. */
+    private String left(LocalDate date) {
+        int style = Looks.day(Store.looks(this));
+        return DDay.label(date, LocalDate.now(), style == DDay.DATE ? DDay.LEFT : style);
+    }
+
+    /** The window of the date: the date, and whether the item is deleted after it. */
     private void openDDay() {
         LocalDate[] date = {due};
         Dialog w = new Dialog(this, R.style.MemoDialog);
         LinearLayout p = panel();
-        p.addView(text("D-day", 18, ink, true), margins(0, 0, 0, 12));
+        p.addView(text("날짜", 18, ink, true), margins(0, 0, 0, 12));
         TextView pick = choice("", 14);
         pick.setMinHeight(dp(44));
         TextView clear = choice("날짜 지우기", 14);
@@ -395,7 +401,7 @@ public class AddActivity extends MemoActivity {
         auto.setButtonTintList(ColorStateList.valueOf(accent));
         auto.setChecked(autoDelete);
         Runnable paint = () -> {
-            pick.setText(date[0] == null ? "날짜 선택" : date[0] + " (" + DDay.label(date[0], LocalDate.now()) + ")");
+            pick.setText(date[0] == null ? "날짜 선택" : date[0] + " (" + left(date[0]) + ")");
             paintChoice(pick, date[0] != null, false);
             paintChoice(clear, false, false);
             clear.setVisibility(date[0] == null ? View.GONE : View.VISIBLE);

@@ -32,6 +32,7 @@ public class DocActivity extends ScreenActivity {
     private long docId, typingId = -1;
     private EditText typing;
     private boolean strike;
+    private int dayStyle;
 
     @Override
     void redraw() {
@@ -70,6 +71,7 @@ public class DocActivity extends ScreenActivity {
             }
         });
         rows.sortable = rows.slidesOut = true;
+        dayStyle = Looks.day(Store.looks(this));
         strike = Store.look(this, 0).optBoolean("strike");
         for (int i = 0; i < items.length(); i++) addRow(rows, items.optJSONObject(i));
         View list = rows;
@@ -136,7 +138,7 @@ public class DocActivity extends ScreenActivity {
         row.addView(handle);
 
         LocalDate due = DDay.due(it), today = LocalDate.now();
-        String day = due == null ? null : DDay.label(due, today);
+        String day = due == null ? null : DDay.label(due, today, dayStyle);
         boolean check = State.isCheck(it), on = it.optBoolean("check");
         if (check) {
             String word = State.word(it, on);

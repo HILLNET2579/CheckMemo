@@ -30,10 +30,20 @@ public class DDayTest {
 
     @Test
     public void labelCountsDays() {
-        assertEquals("D-3", DDay.label(DUE, DUE.minusDays(3)));
-        assertEquals("D-DAY", DDay.label(DUE, DUE));
-        assertEquals("D+2", DDay.label(DUE, LocalDate.of(2027, 1, 2)));
-        assertEquals("D-2", DDay.label(LocalDate.of(2028, 3, 1), LocalDate.of(2028, 2, 28)));
+        assertEquals("D-3", DDay.label(DUE, DUE.minusDays(3), DDay.COUNT));
+        assertEquals("D-DAY", DDay.label(DUE, DUE, DDay.COUNT));
+        assertEquals("D+2", DDay.label(DUE, LocalDate.of(2027, 1, 2), DDay.COUNT));
+        assertEquals("D-2", DDay.label(LocalDate.of(2028, 3, 1), LocalDate.of(2028, 2, 28), DDay.COUNT));
+    }
+
+    @Test
+    public void labelCanBeWordsOrTheDate() {
+        assertEquals("3일 남음", DDay.label(DUE, DUE.minusDays(3), DDay.LEFT));
+        assertEquals("오늘", DDay.label(DUE, DUE, DDay.LEFT));
+        assertEquals("2일 지남", DDay.label(DUE, DUE.plusDays(2), DDay.LEFT));
+        assertEquals("12월 31일", DDay.label(DUE, DUE, DDay.DATE));
+        assertEquals("2026년 12월 31일", DDay.label(DUE, DUE.plusDays(2), DDay.DATE));
+        assertEquals("2027년 1월 2일", DDay.label(LocalDate.of(2027, 1, 2), DUE, DDay.DATE));
     }
 
     @Test

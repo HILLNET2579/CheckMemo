@@ -29,6 +29,8 @@ import java.util.function.BooleanSupplier;
 /** The settings of the app. The screen slides in from the right. */
 public class MenuActivity extends ScreenActivity {
 
+    /** An example of each way to show a date. */
+    private static final String[] DAYS = {"D-3", "3일 남음", "12월 31일"};
     private static final int EXPORT = 1, IMPORT = 2;
     private static final int MAX_FILE = 10_000_000;
     private static final int HOLD_MIN = 200, HOLD_MAX = 1000, HOLD_STEP = 50;
@@ -64,6 +66,7 @@ public class MenuActivity extends ScreenActivity {
         list.addView(text("앱 설정", 14, soft, true), margins(16, 12, 0, 0));
         list.addView(group(
                 entry("기본 설정", "테마, 글자 크기, 체크한 항목", () -> startActivity(new Intent(this, LookActivity.class))),
+                entry("날짜 표시", DAYS[Looks.day(Store.looks(this))], this::openDay),
                 entry("스와이프 설정", "← " + name(Store.swipe(this, true)) + "   → " + name(Store.swipe(this, false)), this::openSwipe),
                 entry("항목 버튼 표시", buttons(), this::openButtons),
                 entry("기본 체크 이름", Looks.base(Store.looks(this), true) + "/" + Looks.base(Store.looks(this), false), this::openBase),
@@ -121,6 +124,22 @@ public class MenuActivity extends ScreenActivity {
         p.addView(delete, match());
         p.addView(text("버튼을 꺼도 스와이프로 수정하고 삭제할 수 있어요. 스와이프에 없는 동작의 버튼은 계속 보여요.", 13, soft, false), margins(0, 8, 0, 0));
         window(p, () -> Store.setButtons(this, edit.isChecked(), delete.isChecked()));
+    }
+
+    // ---- dates ----
+
+    private void openDay() {
+        int[] now = {Looks.day(Store.looks(this))};
+        LinearLayout p = panel();
+        p.addView(text("날짜 표시", 18, ink, true), match());
+        choices(p, "앱과 모든 위젯에서 이렇게 보여요", DAYS, new int[]{DDay.COUNT, DDay.LEFT, DDay.DATE}, now[0], v -> now[0] = v);
+        window(p, () -> {
+            Store.editLooks(this, l -> {
+                Looks.setDefault(l, "day", now[0]);
+                return true;
+            });
+            MemoWidget.updateAll(this);
+        });
     }
 
     // ---- the ready-made pair of words ----

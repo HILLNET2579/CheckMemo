@@ -155,6 +155,11 @@ final class Looks {
         return v < 0 || v > 2 ? normal : v;
     }
 
+    /** How dates are shown, in the app and in all widgets: one of the styles of DDay. */
+    static int day(JSONObject l) {
+        return oneOf3(l, null, "day", DDay.COUNT);
+    }
+
     /** Sets one of the settings of the app, which the widgets follow. */
     static void setDefault(JSONObject l, String key, Object value) throws JSONException {
         l.put(key, value);
