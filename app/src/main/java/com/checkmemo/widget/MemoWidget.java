@@ -107,7 +107,7 @@ public class MemoWidget extends AppWidgetProvider {
     private static RemoteViews build(Context ctx, JSONObject s, int widgetId) {
         JSONObject doc = State.docOrFirst(s, Store.widgetDoc(ctx, widgetId));
         long docId = doc.optLong("id");
-        Th t = new Th(s);
+        Th t = Th.of(ctx, widgetId);
         boolean edit = Store.widgetEdit(ctx, widgetId);
         JSONArray items = State.items(doc);
         String pkg = ctx.getPackageName();
@@ -132,7 +132,7 @@ public class MemoWidget extends AppWidgetProvider {
         t.background(v, R.id.btn_add, Th.DISC_ACC, Th.ACCENT);
         t.color(v, R.id.btn_add, "setColorFilter", Th.ON_ACCENT);
 
-        // pencil: edit mode on/off; in edit mode it is a check, and the theme button shows
+        // pencil: edit mode on/off; in edit mode it is a check, and the button of the settings shows
         v.setOnClickPendingIntent(R.id.btn_edit, broadcast(ctx, "edit_mode", widgetId, docId));
         t.background(v, R.id.btn_edit, edit ? Th.DISC_ACC : Th.DISC_TRK, edit ? Th.ACCENT : Th.TRACK);
         v.setImageViewResource(R.id.btn_edit, edit ? R.drawable.ic_check : R.drawable.ic_edit);
@@ -140,10 +140,9 @@ public class MemoWidget extends AppWidgetProvider {
         v.setContentDescription(R.id.btn_edit, ctx.getString(edit ? R.string.done : R.string.edit));
 
         v.setViewVisibility(R.id.btn_theme, edit ? View.VISIBLE : View.GONE);
-        v.setOnClickPendingIntent(R.id.btn_theme, window(ctx, ThemeActivity.class, widgetId, docId));
+        v.setOnClickPendingIntent(R.id.btn_theme, window(ctx, LookActivity.class, widgetId, docId));
         t.background(v, R.id.btn_theme, Th.DISC_TRK, Th.TRACK);
         t.color(v, R.id.btn_theme, "setColorFilter", Th.INK);
-        v.setContentDescription(R.id.btn_theme, ctx.getString(R.string.theme) + ": " + t.name());
 
         // the rows
         RemoteViews.RemoteCollectionItems.Builder rows = new RemoteViews.RemoteCollectionItems.Builder()

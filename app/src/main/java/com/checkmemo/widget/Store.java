@@ -6,12 +6,13 @@ import android.content.SharedPreferences;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Loads and saves the State, and the settings of this device: which document each widget shows. */
+/** Loads and saves the State, the Looks, and the settings of this device: which document each widget shows. */
 final class Store {
     private Store() {}
 
     private static final String PREFS = "memo";
     private static final String KEY = "state";
+    static final String LOOKS = "looks";
 
     interface Change {
         /** Returns whether the state changed and has to be saved. */
@@ -60,6 +61,60 @@ final class Store {
     /** Takes in the data of the other devices. */
     static synchronized void merge(Context ctx, JSONObject remote) throws JSONException {
         prefs(ctx).edit().putString(KEY, Merge.merge(load(ctx), remote).toString()).apply();
+    }
+
+    // ---- the looks: themes, pairs of words, and what a widget has of its own ----
+
+    static synchronized JSONObject looks(Context ctx) {
+        SharedPreferences p = prefs(ctx);
+        String raw = p.getString(LOOKS, null);
+        JSONObject l = raw == null ? null : Looks.read(raw);
+        if (l != null) return l;
+        try {
+            l = raw == null ? Looks.from(load(ctx)) : Looks.empty();
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+        SharedPreferences.Editor e = p.edit().putString(LOOKS, l.toString());
+        if (raw != null) e.putString("looks_broken", raw);
+        e.commit();
+        return l;
+    }
+
+    /** Like edit(), for the looks. They stay on this device. */
+    static synchronized boolean editLooks(Context ctx, Change change) {
+        JSONObject l = looks(ctx);
+        try {
+            if (!change.on(l)) return false;
+        } catch (JSONException e) {
+            return false;
+        }
+        prefs(ctx).edit().putString(LOOKS, l.toString()).apply();
+        return true;
+    }
+
+    /** The settings of a widget, or null while it follows the app. */
+    static JSONObject widgetLook(Context ctx, int widgetId) {
+        String raw = prefs(ctx).getString("look_" + widgetId, null);
+        try {
+            return raw == null ? null : new JSONObject(raw);
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    /** own: null to follow the app. */
+    static void setWidgetLook(Context ctx, int widgetId, JSONObject own) {
+        prefs(ctx).edit().putString("look_" + widgetId, own == null ? null : own.toString()).apply();
+    }
+
+    /** What a widget shows; 0 stands for the app. */
+    static JSONObject look(Context ctx, int widgetId) {
+        try {
+            return Looks.look(looks(ctx), widgetId == 0 ? null : widgetLook(ctx, widgetId));
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     // ---- sync: on or off, and how the last one went ----
@@ -111,7 +166,7 @@ final class Store {
     }
 
     static void forgetWidget(Context ctx, int widgetId) {
-        prefs(ctx).edit().remove("doc_" + widgetId).remove("edit_" + widgetId).apply();
+        prefs(ctx).edit().remove("doc_" + widgetId).remove("edit_" + widgetId).remove("look_" + widgetId).apply();
     }
 
     // ---- the gestures of the lists in the app ----

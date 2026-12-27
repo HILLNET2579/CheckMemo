@@ -1,9 +1,12 @@
 package com.checkmemo.widget;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.text.InputFilter;
@@ -15,19 +18,26 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
-/** The colors of the theme and the small views that every screen is built from. */
+import org.json.JSONException;
+
+/** The colors of the theme, of the app or of the widget that opened the window, and the small views that every screen is built from. */
 abstract class MemoActivity extends Activity {
 
     int ground, ink, soft, box, accent, onAccent, track, error;
     Typeface regular, bold;
+    /** The widget that opened this window, or 0 for the app. */
+    int widgetId;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         regular = getResources().getFont(R.font.pretendard_regular);
         bold = getResources().getFont(R.font.pretendard_bold);
+        widgetId = getIntent().getIntExtra(MemoWidget.EXTRA_WIDGET, 0);
         loadColors();
     }
 
@@ -49,7 +59,7 @@ abstract class MemoActivity extends Activity {
     }
 
     void loadColors() {
-        Th t = new Th(Store.load(this));
+        Th t = Th.of(this, widgetId);
         ground = t.color(this, Th.GROUND);
         ink = t.color(this, Th.INK);
         soft = t.color(this, Th.SOFT);
@@ -85,7 +95,11 @@ abstract class MemoActivity extends Activity {
 
     /** Shows a touch on a view, within its rounded corners. */
     <V extends View> V press(V v, float radius) {
-        v.setForeground(new RippleDrawable(ColorStateList.valueOf(withAlpha(ink, 0.14f)), null, round(0xFFFFFFFF, dp(radius), 0, 0)));
+        return press(v, radius, ink);
+    }
+
+    <V extends View> V press(V v, float radius, int color) {
+        v.setForeground(new RippleDrawable(ColorStateList.valueOf(withAlpha(color, 0.14f)), null, round(0xFFFFFFFF, dp(radius), 0, 0)));
         return v;
     }
 
@@ -160,6 +174,56 @@ abstract class MemoActivity extends Activity {
         v.setMinWidth(dp(64));
         v.setPadding(dp(12), 0, dp(12), 0);
         return press(v, 12);
+    }
+
+    Switch toggle(String name, boolean on) {
+        Switch s = new Switch(this);
+        s.setText(name);
+        s.setTextSize(16);
+        s.setTextColor(ink);
+        s.setMinHeight(dp(48));
+        LayerDrawable thumb = new LayerDrawable(new Drawable[]{pill(onAccent, ground, 22, 22)});
+        thumb.setLayerInset(0, dp(3), dp(3), dp(3), dp(3));
+        s.setThumbDrawable(thumb);
+        s.setTrackDrawable(pill(accent, soft, 50, 28));
+        s.setChecked(on);
+        return s;
+    }
+
+    /** A rounded shape with one color for on and one for off. */
+    private Drawable pill(int on, int off, int width, int height) {
+        GradientDrawable d = round(on, dp(height / 2f), 0, 0);
+        d.setColor(new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{on, off}));
+        d.setSize(dp(width), dp(height));
+        return d;
+    }
+
+    /** Marks the button of a window that removes something. */
+    void danger(AlertDialog d, int button) {
+        d.getButton(button).setTextColor(error);
+        font(d.getWindow().getDecorView());
+    }
+
+    void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
+
+    /** Gives the app, or the widget that opened this window, a theme. */
+    void useTheme(String ref) {
+        if (widgetId == 0) {
+            Store.editLooks(this, l -> Looks.setApp(l, ref));
+        } else {
+            changeWidget("theme", ref);
+        }
+        MemoWidget.updateAll(this);
+    }
+
+    private void changeWidget(String key, Object value) {
+        try {
+            Store.setWidgetLook(this, widgetId, Looks.change(Store.looks(this), Store.widgetLook(this, widgetId), key, value));
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     static int withAlpha(int color, float a) {

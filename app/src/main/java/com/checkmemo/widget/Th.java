@@ -8,19 +8,28 @@ import org.json.JSONObject;
 
 /**
  * The chosen theme. A preset takes its drawables and colors by theme index, and its night colors from values-night.
- * The custom theme takes the drawables of the first preset and tints them.
+ * A saved theme takes the drawables of the first preset and tints them.
  */
 final class Th {
     private final int t;
     private final Palette custom;
+    private final String name;
 
-    Th(JSONObject state) {
-        custom = Palette.of(state.optInt("theme") == Palette.CUSTOM ? state.optJSONObject("custom") : null);
-        t = clamp(state.optInt("theme"));
+    /** ref: the name of a theme, as in Looks. */
+    Th(JSONObject looks, String ref) {
+        JSONObject saved = Looks.theme(looks, ref);
+        custom = Palette.of(saved);
+        t = saved == null ? preset(ref) : 0;
+        name = saved == null ? NAMES[t] : saved.optString("name");
+    }
+
+    /** The theme of a widget; 0 stands for the app. */
+    static Th of(Context ctx, int widgetId) {
+        return new Th(Store.looks(ctx), Store.look(ctx, widgetId).optString("theme"));
     }
 
     String name() {
-        return custom != null ? "커스텀" : NAMES[t];
+        return name;
     }
 
     /** A color by its role: one of the color arrays below. */
@@ -69,7 +78,8 @@ final class Th {
     static final int[] ON_ACCENT = {R.color.t0_on_accent, R.color.t1_on_accent, R.color.t2_on_accent, R.color.t3_on_accent};
     static final int[] TRACK = {R.color.t0_track, R.color.t1_track, R.color.t2_track, R.color.t3_track};
 
-    private static int clamp(int t) {
-        return t < 0 || t >= ROOT.length ? 0 : t;
+    private static int preset(String ref) {
+        for (int i = 0; i < NAMES.length; i++) if (String.valueOf(i).equals(ref)) return i;
+        return 0;
     }
 }

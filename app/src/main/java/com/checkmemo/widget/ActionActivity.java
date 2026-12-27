@@ -17,6 +17,7 @@ public class ActionActivity extends Activity {
             Intent edit = new Intent(this, AddActivity.class)
                     .putExtra(AddActivity.EXTRA_EDIT_ID, id)
                     .putExtra(MemoWidget.EXTRA_DOC, doc)
+                    .putExtra(MemoWidget.EXTRA_WIDGET, in.getIntExtra(MemoWidget.EXTRA_WIDGET, 0))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             startActivity(edit);
         } else if (op != null) {

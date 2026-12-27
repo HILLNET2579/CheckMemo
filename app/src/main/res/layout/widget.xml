@@ -45,7 +45,7 @@
             android:layout_height="40dp"
             android:layout_marginStart="8dp"
             android:background="@drawable/disc_trk_t0"
-            android:contentDescription="@string/theme"
+            android:contentDescription="@string/widget_settings"
             android:padding="9dp"
             android:src="@drawable/ic_palette"
             android:tint="@color/t0_ink"

@@ -17,12 +17,9 @@ public class DocPickActivity extends MemoActivity {
 
     static final int NAME_MAX = 20;
 
-    private int widgetId;
-
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        widgetId = getIntent().getIntExtra(MemoWidget.EXTRA_WIDGET, 0);
         JSONObject s = Store.load(this);
         long shown = State.docOrFirst(s, Store.widgetDoc(this, widgetId)).optLong("id");
 

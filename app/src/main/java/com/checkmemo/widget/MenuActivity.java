@@ -4,9 +4,6 @@ import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.LayerDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -70,7 +67,7 @@ public class MenuActivity extends ScreenActivity {
                 entry("반응 속도", "꾹 누르기 " + Store.holdMs(this) + "ms", this::openHold)), margins(0, 8, 0, 0));
         list.addView(text("백업", 14, soft, true), margins(16, 28, 0, 0));
         list.addView(group(
-                entry("내보내기", "모든 문서를 파일로 저장", this::askExport),
+                entry("내보내기", "모든 문서와 저장한 테마를 파일로 저장", this::askExport),
                 entry("불러오기", "내보낸 파일에서 문서 가져오기", this::askImport),
                 // Until the Google API is set up (docs/google-drive-setup.md); then open SyncActivity here.
                 entry("드라이브 동기화", null, () -> toast("드라이브 동기화는 지원 예정이에요"))), margins(0, 8, 0, 0));
@@ -121,28 +118,6 @@ public class MenuActivity extends ScreenActivity {
         p.addView(delete, match());
         p.addView(text("버튼을 꺼도 스와이프로 수정하고 삭제할 수 있어요. 스와이프에 없는 동작의 버튼은 계속 보여요.", 13, soft, false), margins(0, 8, 0, 0));
         window(p, () -> Store.setButtons(this, edit.isChecked(), delete.isChecked()));
-    }
-
-    private Switch toggle(String name, boolean on) {
-        Switch s = new Switch(this);
-        s.setText(name);
-        s.setTextSize(16);
-        s.setTextColor(ink);
-        s.setMinHeight(dp(48));
-        LayerDrawable thumb = new LayerDrawable(new Drawable[]{pill(onAccent, ground, 22, 22)});
-        thumb.setLayerInset(0, dp(3), dp(3), dp(3), dp(3));
-        s.setThumbDrawable(thumb);
-        s.setTrackDrawable(pill(accent, soft, 50, 28));
-        s.setChecked(on);
-        return s;
-    }
-
-    /** A rounded shape with one color for on and one for off. */
-    private Drawable pill(int on, int off, int width, int height) {
-        GradientDrawable d = round(on, dp(height / 2f), 0, 0);
-        d.setColor(new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{on, off}));
-        d.setSize(dp(width), dp(height));
-        return d;
     }
 
     // ---- gestures ----
@@ -273,7 +248,7 @@ public class MenuActivity extends ScreenActivity {
         String done = "파일로 내보냈어요";
         try (OutputStream out = getContentResolver().openOutputStream(file, "wt")) {
             if (out == null) throw new IOException();
-            out.write(Backup.write(Store.load(this), Looks.empty()).getBytes(StandardCharsets.UTF_8));
+            out.write(Backup.write(Store.load(this), Store.looks(this)).getBytes(StandardCharsets.UTF_8));
         } catch (IOException | JSONException | RuntimeException e) {
             done = "내보내지 못했어요";
         }
@@ -304,7 +279,7 @@ public class MenuActivity extends ScreenActivity {
         if (isFinishing() || isDestroyed()) return;
         int docs = file.optJSONArray("docs").length();
         danger(new AlertDialog.Builder(this).setTitle("문서 " + docs + "개, 항목 " + items + "개")
-                .setMessage("합치기: 지금 있는 문서에 파일의 내용을 더해요.\n\n바꾸기: 지금 있는 문서를 모두 지우고 파일의 내용만 남겨요. 되돌릴 수 없어요.")
+                .setMessage("합치기: 지금 있는 문서에 파일의 내용을 더해요.\n\n바꾸기: 지금 있는 문서를 모두 지우고 파일의 내용만 남겨요. 되돌릴 수 없어요. 저장한 테마와 이름은 그대로 남아요.")
                 .setPositiveButton("합치기", (d, w) -> take(file, false))
                 .setNegativeButton("바꾸기", (d, w) -> take(file, true))
                 .setNeutralButton("취소", null).show(), AlertDialog.BUTTON_NEGATIVE);
@@ -313,8 +288,13 @@ public class MenuActivity extends ScreenActivity {
     private void take(JSONObject file, boolean replace) {
         try {
             Store.remake(this, s -> replace ? Backup.replace(s, file, System.currentTimeMillis()) : Backup.add(s, file));
+            boolean[] full = {false};
+            Store.editLooks(this, l -> {
+                full[0] = Looks.take(l, file.optJSONObject("looks"));
+                return true;
+            });
             MemoWidget.updateAll(this);
-            toast("불러왔어요");
+            toast(full[0] ? "일부 테마나 이름은 가득 차서 가져오지 못했어요" : "불러왔어요");
         } catch (JSONException e) {
             toast("파일을 읽지 못했어요");
         }

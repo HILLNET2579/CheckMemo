@@ -2,9 +2,9 @@ package com.checkmemo.widget;
 
 import org.json.JSONObject;
 
-/** The colors of the custom theme: three are chosen, the others are mixed from them. */
+/** The colors of a saved theme: three are chosen, the others are mixed from them. */
 final class Palette {
-    /** The theme number of the custom colors; the presets come before it. */
+    /** The number that the custom colors had in the memos; the presets come before it. */
     static final int CUSTOM = 4;
 
     private static final int WHITE = 0xFFFFFFFF, BLACK = 0xFF111111;

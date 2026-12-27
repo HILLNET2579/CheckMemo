@@ -1,193 +1,112 @@
 package com.checkmemo.widget;
 
-import android.os.Bundle;
-import android.text.Editable;
-import android.text.TextWatcher;
+import android.content.Intent;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.json.JSONObject;
 
-/** The theme window: a preset, or custom colors for the ground, the words and the accent. */
+/** The list of themes: the presets, then the saved ones. Each row shows its own colors, and a tap uses it at once. */
 public class ThemeActivity extends MemoActivity {
 
-    private static final String[] ROLES = {"배경", "글자", "강조"};
-    private static final String[] KEYS = {"ground", "ink", "accent"};
-
-    private int theme, role;
-    private final int[] colors = new int[3];
-    private boolean filling;
-
-    private final TextView[] themes = new TextView[Th.NAMES.length + 1];
-    private final TextView[] roles = new TextView[3];
-    private TextView[][] cells;
-    private EditText hex;
-    private TextView warning, sampleTitle, sampleAccent, sampleText, sampleDay;
-    private LinearLayout editor, sample;
+    private ScrollView scroll;
 
     @Override
-    protected void onCreate(Bundle state) {
-        super.onCreate(state);
-        JSONObject s = Store.load(this);
-        theme = s.optInt("theme") == Palette.CUSTOM && Palette.of(s.optJSONObject("custom")) != null ? Palette.CUSTOM : Math.min(s.optInt("theme"), Th.NAMES.length - 1);
-        JSONObject saved = s.optJSONObject("custom");
-        int[] now = {ground, ink, accent};
-        for (int i = 0; i < 3; i++) {
-            Integer c = saved == null ? null : Palette.parse(saved.optString(KEYS[i]));
-            colors[i] = c == null ? now[i] : c;
-        }
+    protected void onResume() {
+        super.onResume();
+        show();
+    }
 
+    private void show() {
+        loadColors();
+        JSONObject l = Store.looks(this);
+        String chosen = Store.look(this, widgetId).optString("theme");
         LinearLayout panel = panel();
-        panel.addView(text("테마", 18, ink, true), margins(0, 0, 0, 8));
-        LinearLayout row = null;
-        for (int i = 0; i < themes.length; i++) {
-            int pick = i;
-            themes[i] = choice(i < Th.NAMES.length ? Th.NAMES[i] : "커스텀", 13);
-            themes[i].setOnClickListener(v -> { theme = pick; refresh(); });
-            if (i % 3 == 0) {
-                row = new LinearLayout(this);
-                panel.addView(row, margins(0, 6, 0, 0));
-            }
-            row.addView(themes[i], i % 3 == 0 ? weight() : weightGap());
+        panel.addView(text(widgetId == 0 ? "앱 테마" : "이 위젯의 테마", 18, ink, true), margins(0, 0, 0, 8));
+        for (int i = 0; i < Th.NAMES.length; i++) panel.addView(row(l, String.valueOf(i), chosen, false), margins(0, 6, 0, 0));
+        for (int i = 0; i < Looks.themes(l).length(); i++) {
+            JSONObject t = Looks.themes(l).optJSONObject(i);
+            if (t != null) panel.addView(row(l, t.optString("uid"), chosen, true), margins(0, 6, 0, 0));
         }
-        View filler = new View(this);
-        row.addView(filler, weightGap());
 
-        editor = new LinearLayout(this);
-        editor.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout which = new LinearLayout(this);
-        for (int i = 0; i < 3; i++) {
-            int pick = i;
-            roles[i] = choice(ROLES[i], 13);
-            roles[i].setOnClickListener(v -> { role = pick; show(); });
-            which.addView(roles[i], i == 0 ? weight() : weightGap());
-        }
-        editor.addView(label("바꿀 색"), margins(0, 14, 0, 6));
-        editor.addView(which, match());
-        int[][] swatches = Palette.swatches();
-        cells = new TextView[swatches.length][swatches[0].length];
-        for (int i = 0; i < swatches.length; i++) {
-            LinearLayout line = new LinearLayout(this);
-            for (int k = 0; k < swatches[i].length; k++) {
-                int color = swatches[i][k];
-                TextView cell = text("", 14, Palette.derive(color, color, color).onAccent, true);
-                cell.setGravity(Gravity.CENTER);
-                cell.setBackground(round(color, dp(6), dp(1), track));
-                cell.setContentDescription(Palette.hex(color));
-                cell.setOnClickListener(v -> pick(color));
-                cells[i][k] = cell;
-                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(30), 1f);
-                p.setMargins(dp(1), dp(1), dp(1), dp(1));
-                line.addView(cell, p);
-            }
-            editor.addView(line, margins(0, i == 0 ? 10 : 0, 0, 0));
-        }
-        hex = field("#RRGGBB", 7);
-        hex.addTextChangedListener(new TextWatcher() {
-            public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
-            public void onTextChanged(CharSequence c, int a, int b, int d) {}
-            public void afterTextChanged(Editable e) { if (!filling) typed(e.toString()); }
+        TextView add = press(text("＋  새 테마 만들기", 16, ink, false), 12);
+        add.setGravity(Gravity.CENTER_VERTICAL);
+        add.setMinHeight(dp(52));
+        add.setPadding(dp(14), 0, dp(14), 0);
+        add.setContentDescription("새 테마 만들기");
+        add.setOnClickListener(v -> {
+            if (Looks.themes(l).length() >= Looks.MAX_THEMES) toast("테마를 더 만들 수 없어요");
+            else edit(null);
         });
-        editor.addView(hex, margins(0, 12, 0, 0));
-
-        // how the colors look together
-        sample = new LinearLayout(this);
-        sample.setGravity(Gravity.CENTER_VERTICAL);
-        sample.setPadding(dp(14), dp(12), dp(14), dp(12));
-        sampleTitle = text("메모", 15, ink, true);
-        sampleAccent = text("있음", 12, ink, true);
-        sampleAccent.setPadding(dp(9), dp(4), dp(9), dp(4));
-        sampleText = text("미리보기", 14, ink, false);
-        sampleDay = text("D-3", 13, ink, true);
-        sample.addView(sampleTitle, wrap());
-        LinearLayout.LayoutParams gap = wrap();
-        gap.setMarginStart(dp(12));
-        sample.addView(sampleAccent, gap);
-        sample.addView(sampleText, weightGap());
-        sample.addView(sampleDay, wrap());
-        editor.addView(sample, margins(0, 12, 0, 0));
-        warning = text("배경과 글자 색이 비슷해서 읽기 어려울 수 있어요", 12, error, false);
-        editor.addView(warning, margins(2, 6, 0, 0));
-        panel.addView(editor, match());
+        panel.addView(add, margins(0, 6, 0, 0));
 
         LinearLayout buttons = new LinearLayout(this);
         buttons.setGravity(Gravity.END);
-        TextView cancel = button("취소", soft), ok = button("저장", ink);
-        cancel.setOnClickListener(v -> finish());
-        ok.setOnClickListener(v -> save());
-        buttons.addView(cancel, wrap());
-        buttons.addView(ok, wrap());
-        panel.addView(buttons, margins(0, 14, 0, 0));
+        TextView close = button("닫기", ink);
+        close.setOnClickListener(v -> finish());
+        buttons.addView(close, wrap());
+        panel.addView(buttons, margins(0, 8, 0, 0));
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(panel, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        setContentView(scroll);
-        show();
-        refresh();
+        int y = scroll == null ? 0 : scroll.getScrollY();
+        ScrollView now = scroll = new ScrollView(this);
+        now.addView(panel, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        setContentView(now);
+        now.post(() -> now.scrollTo(0, y));
     }
 
-    private void pick(int color) {
-        colors[role] = color;
-        show();
-    }
+    private View row(JSONObject l, String ref, String chosen, boolean saved) {
+        Th t = new Th(l, ref);
+        int back = t.color(this, Th.GROUND), words = t.color(this, Th.INK);
+        boolean on = ref.equals(chosen);
 
-    private void typed(String text) {
-        Integer c = Palette.parse(text);
-        if (c == null) {
-            hex.setTextColor(error);
-            return;
-        }
-        colors[role] = c;
-        refresh();
-    }
-
-    /** Puts the color of the chosen role into the field. */
-    private void show() {
-        fillHex();
-        refresh();
-    }
-
-    private void fillHex() {
-        filling = true;
-        hex.setText(Palette.hex(colors[role]));
-        filling = false;
-    }
-
-    private void refresh() {
-        for (int i = 0; i < themes.length; i++) paintChoice(themes[i], i == theme, false);
-        for (int i = 0; i < 3; i++) paintChoice(roles[i], i == role, false);
-        int[][] swatches = Palette.swatches();
-        for (int i = 0; i < cells.length; i++) {
-            for (int k = 0; k < cells[i].length; k++) cells[i][k].setText(swatches[i][k] == colors[role] ? "✓" : "");
-        }
-        editor.setVisibility(theme == Palette.CUSTOM ? View.VISIBLE : View.GONE);
-        hex.setTextColor(ink);
-        Palette p = Palette.derive(colors[0], colors[1], colors[2]);
-        sample.setBackground(round(p.ground, dp(12), dp(1), track));
-        sampleTitle.setTextColor(p.ink);
-        sampleAccent.setBackground(round(p.accent, dp(9), 0, 0));
-        sampleAccent.setTextColor(p.onAccent);
-        sampleText.setTextColor(p.ink);
-        sampleDay.setTextColor(p.soft);
-        warning.setVisibility(Palette.contrast(p.ground, p.ink) < 4.5 ? View.VISIBLE : View.GONE);
-    }
-
-    private void save() {
-        Store.edit(this, s -> {
-            s.put("theme", theme);
-            if (theme == Palette.CUSTOM) {
-                JSONObject c = new JSONObject();
-                for (int i = 0; i < 3; i++) c.put(KEYS[i], Palette.hex(colors[i]));
-                s.put("custom", c);
-            }
-            return true;
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(52));
+        row.setPadding(dp(14), 0, saved ? 0 : dp(14), 0);
+        row.setBackground(round(back, dp(12), dp(1), track));
+        row.setSelected(on);
+        row.setContentDescription(on ? t.name() + ", 선택됨" : t.name());
+        row.setOnClickListener(v -> {
+            useTheme(ref);
+            show();
         });
-        MemoWidget.updateAll(this);
-        finish();
+
+        ImageView dot = new ImageView(this);
+        GradientDrawable circle = round(t.color(this, Th.ACCENT), 0, 0, 0);
+        circle.setShape(GradientDrawable.OVAL);
+        dot.setBackground(circle);
+        dot.setPadding(dp(4), dp(4), dp(4), dp(4));
+        if (on) dot.setImageResource(R.drawable.ic_check);
+        dot.setColorFilter(t.color(this, Th.ON_ACCENT));
+        row.addView(dot, new LinearLayout.LayoutParams(dp(24), dp(24)));
+
+        TextView name = text(t.name(), 17, words, false);
+        name.setPadding(0, dp(8), 0, dp(8));
+        LinearLayout.LayoutParams p = weight();
+        p.setMarginStart(dp(12));
+        row.addView(name, p);
+
+        if (saved) {
+            // Not in the colors of the theme: it has to be seen even when they are all alike
+            int seen = Palette.contrast(back, 0xFFFFFFFF) > Palette.contrast(back, 0xFF000000) ? 0xFFFFFFFF : 0xFF000000;
+            ImageView pencil = new ImageView(this);
+            pencil.setImageResource(R.drawable.ic_edit);
+            pencil.setColorFilter(seen);
+            pencil.setPadding(dp(14), dp(14), dp(14), dp(14));
+            pencil.setContentDescription(t.name() + " 수정");
+            pencil.setOnClickListener(v -> edit(ref));
+            row.addView(press(pencil, 24, seen), new LinearLayout.LayoutParams(dp(48), dp(48)));
+        }
+        return press(row, 12, words);
+    }
+
+    private void edit(String uid) {
+        startActivity(new Intent(this, ThemeEditActivity.class).putExtra(MemoWidget.EXTRA_WIDGET, widgetId).putExtra(ThemeEditActivity.EXTRA_THEME, uid));
     }
 }

@@ -20,7 +20,6 @@ import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.util.function.Consumer;
 
@@ -29,7 +28,7 @@ abstract class ScreenActivity extends MemoActivity {
 
     private ScrollView scroll;
     private final SharedPreferences.OnSharedPreferenceChangeListener watcher = (p, key) -> {
-        if ("state".equals(key)) runOnUiThread(this::redraw);
+        if ("state".equals(key) || Store.LOOKS.equals(key)) runOnUiThread(this::redraw);
     };
 
     @Override
@@ -102,16 +101,6 @@ abstract class ScreenActivity extends MemoActivity {
                     else then.accept(to);
                 }).show().getWindow().getDecorView());
         field.requestFocus();
-    }
-
-    /** Marks the button of a window that removes something. */
-    void danger(AlertDialog d, int button) {
-        d.getButton(button).setTextColor(error);
-        font(d.getWindow().getDecorView());
-    }
-
-    void toast(String s) {
-        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
     }
 
     /** A small rounded menu that opens from the upper right corner of its button. The trash icon makes an entry red. */
