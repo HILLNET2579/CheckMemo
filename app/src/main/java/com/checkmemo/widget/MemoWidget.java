@@ -237,14 +237,14 @@ public class MemoWidget extends AppWidgetProvider {
         // only a check item answers to a tap
         r.setInt(R.id.row, "setBackgroundResource", check ? R.drawable.row_press : 0);
         if (!check) {
-            r.setViewVisibility(R.id.mark, View.GONE);
+            r.setViewVisibility(R.id.box, View.GONE);
+            r.setViewVisibility(R.id.tag, View.GONE);
             t.color(r, R.id.text, "setTextColor", Th.INK);
             return r;
         }
         boolean on = it.optBoolean("check");
         if (on && strike) r.setTextViewText(R.id.text, struck(text));
         String word = State.word(it, on);
-        r.setViewVisibility(R.id.mark, View.VISIBLE);
         if (word == null) {
             r.setViewVisibility(R.id.box, View.VISIBLE);
             r.setViewVisibility(R.id.tag, View.GONE);
