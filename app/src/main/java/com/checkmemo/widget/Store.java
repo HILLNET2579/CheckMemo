@@ -165,8 +165,17 @@ final class Store {
         prefs(ctx).edit().putBoolean("edit_" + widgetId, !widgetEdit(ctx, widgetId)).apply();
     }
 
+    /** Whether a widget that hides checked items shows them for now. */
+    static boolean widgetOpen(Context ctx, int widgetId) {
+        return prefs(ctx).getBoolean("open_" + widgetId, false);
+    }
+
+    static void toggleWidgetOpen(Context ctx, int widgetId) {
+        prefs(ctx).edit().putBoolean("open_" + widgetId, !widgetOpen(ctx, widgetId)).apply();
+    }
+
     static void forgetWidget(Context ctx, int widgetId) {
-        prefs(ctx).edit().remove("doc_" + widgetId).remove("edit_" + widgetId).remove("look_" + widgetId).apply();
+        prefs(ctx).edit().remove("doc_" + widgetId).remove("edit_" + widgetId).remove("look_" + widgetId).remove("open_" + widgetId).apply();
     }
 
     // ---- the gestures of the lists in the app ----

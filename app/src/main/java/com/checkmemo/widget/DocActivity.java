@@ -31,6 +31,7 @@ public class DocActivity extends ScreenActivity {
 
     private long docId, typingId = -1;
     private EditText typing;
+    private boolean strike;
 
     @Override
     void redraw() {
@@ -69,6 +70,7 @@ public class DocActivity extends ScreenActivity {
             }
         });
         rows.sortable = rows.slidesOut = true;
+        strike = Store.look(this, 0).optBoolean("strike");
         for (int i = 0; i < items.length(); i++) addRow(rows, items.optJSONObject(i));
         View list = rows;
         if (items.length() == 0) {
@@ -157,6 +159,7 @@ public class DocActivity extends ScreenActivity {
             row.addView(typing, weight());
         } else {
             TextView text = text(words, 16, on ? soft : ink, false);
+            if (on && strike) text.setText(MemoWidget.struck(words));
             text.setMinHeight(dp(44));
             text.setGravity(Gravity.CENTER_VERTICAL);
             text.setOnClickListener(v -> type(id));

@@ -8,6 +8,10 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.StrikethroughSpan;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -27,7 +31,10 @@ public class MemoWidget extends AppWidgetProvider {
     static final String EXTRA_DOC = "doc";
     static final String EXTRA_WIDGET = "widget";
 
-    private static final long UNDO_ROW_ID = -1L;
+    private static final long UNDO_ROW_ID = -1L, FOLD_ROW_ID = -2L;
+
+    /** By the size in Looks: the words in sp, the small boxes in sp, and the least height of a row in dp. */
+    private static final int[] TEXT = {13, 15, 18}, TAG = {11, 12, 14}, ROW = {36, 44, 52};
 
     @Override
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
@@ -46,6 +53,8 @@ public class MemoWidget extends AppWidgetProvider {
             if (op == null) return;
             if (op.equals("edit_mode")) {
                 Store.toggleWidgetEdit(ctx, intent.getIntExtra(EXTRA_WIDGET, 0));
+            } else if (op.equals("fold")) {
+                Store.toggleWidgetOpen(ctx, intent.getIntExtra(EXTRA_WIDGET, 0));
             } else {
                 long doc = intent.getLongExtra(EXTRA_DOC, -1), id = intent.getLongExtra(EXTRA_ID, 0);
                 Store.edit(ctx, s -> State.apply(s, doc, op, id, System.currentTimeMillis()));
@@ -147,12 +156,21 @@ public class MemoWidget extends AppWidgetProvider {
         // the rows
         RemoteViews.RemoteCollectionItems.Builder rows = new RemoteViews.RemoteCollectionItems.Builder()
                 .setHasStableIds(true)
-                .setViewTypeCount(3);
-        if (edit) rows.addItem(UNDO_ROW_ID, undoRow(ctx, doc, t));
-        for (int i = 0; i < items.length(); i++) {
-            JSONObject it = items.optJSONObject(i);
-            if (it == null) continue;
-            rows.addItem(it.optLong("id"), edit ? editRow(ctx, it, i, items.length(), t) : row(ctx, it, t));
+                .setViewTypeCount(4);
+        JSONObject look = Store.look(ctx, widgetId);
+        int size = look.optInt("size");
+        if (edit) {
+            // always all of them, in the order that is saved
+            rows.addItem(UNDO_ROW_ID, undoRow(ctx, doc, t));
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject it = items.optJSONObject(i);
+                if (it != null) rows.addItem(it.optLong("id"), editRow(ctx, it, i, items.length(), t, size));
+            }
+        } else {
+            int checked = look.optInt("checked"), count = Looks.checkedCount(items);
+            boolean open = Store.widgetOpen(ctx, widgetId);
+            for (JSONObject it : Looks.arrange(items, checked, open)) rows.addItem(it.optLong("id"), row(ctx, it, t, size, look.optBoolean("strike")));
+            if (checked == Looks.HIDE && count > 0) rows.addItem(FOLD_ROW_ID, foldRow(ctx, count, open, t, size));
         }
         v.setRemoteAdapter(R.id.list, rows.build());
         v.setEmptyView(R.id.list, R.id.empty);
@@ -170,10 +188,40 @@ public class MemoWidget extends AppWidgetProvider {
         return v;
     }
 
-    private static RemoteViews row(Context ctx, JSONObject it, Th t) {
+    private static int px(Context ctx, int dp) {
+        return Math.round(dp * ctx.getResources().getDisplayMetrics().density);
+    }
+
+    private static void size(RemoteViews r, int viewId, int sp) {
+        r.setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, sp);
+    }
+
+    /** The last row of a widget that hides checked items. */
+    private static RemoteViews foldRow(Context ctx, int count, boolean open, Th t, int size) {
+        RemoteViews r = new RemoteViews(ctx.getPackageName(), R.layout.item_fold);
+        r.setTextViewText(R.id.fold, open ? "체크한 항목 숨기기" : "체크한 항목 " + count + "개 보기");
+        t.color(r, R.id.fold, "setTextColor", Th.SOFT);
+        size(r, R.id.fold, TEXT[size]);
+        r.setOnClickFillInIntent(R.id.fold, fill("fold", 0));
+        return r;
+    }
+
+    /** The words of a checked item, with a line through them. */
+    static CharSequence struck(String text) {
+        SpannableString s = new SpannableString(text);
+        s.setSpan(new StrikethroughSpan(), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return s;
+    }
+
+    private static RemoteViews row(Context ctx, JSONObject it, Th t, int size, boolean strike) {
         RemoteViews r = new RemoteViews(ctx.getPackageName(), R.layout.item);
         String text = it.optString("text");
         r.setTextViewText(R.id.text, text);
+        size(r, R.id.text, TEXT[size]);
+        size(r, R.id.dday_right, TEXT[size]);
+        size(r, R.id.dday_left, TAG[size]);
+        size(r, R.id.tag, TAG[size]);
+        r.setInt(R.id.row, "setMinimumHeight", px(ctx, ROW[size]));
         LocalDate due = DDay.due(it), today = LocalDate.now();
         String dday = due == null ? "" : DDay.label(due, today);
         // a plain memo has it in a box before the words, and a check item has faint words at the end
@@ -193,6 +241,7 @@ public class MemoWidget extends AppWidgetProvider {
             return r;
         }
         boolean on = it.optBoolean("check");
+        if (on && strike) r.setTextViewText(R.id.text, struck(text));
         String word = State.word(it, on);
         r.setViewVisibility(R.id.mark, View.VISIBLE);
         if (word == null) {
@@ -215,11 +264,12 @@ public class MemoWidget extends AppWidgetProvider {
         return r;
     }
 
-    private static RemoteViews editRow(Context ctx, JSONObject it, int index, int count, Th t) {
+    private static RemoteViews editRow(Context ctx, JSONObject it, int index, int count, Th t, int size) {
         RemoteViews r = new RemoteViews(ctx.getPackageName(), R.layout.item_edit);
         long id = it.optLong("id");
         String text = it.optString("text");
         r.setTextViewText(R.id.text, text);
+        size(r, R.id.text, TEXT[size]);
         t.color(r, R.id.text, "setTextColor", Th.INK);
         t.color(r, R.id.pencil, "setColorFilter", Th.SOFT);
         int[] ctl = {R.id.del, R.id.up, R.id.down};
