@@ -97,7 +97,8 @@ public class AddActivity extends MemoActivity {
             offText = Looks.lastWord(l, false);
         }
 
-        LinearLayout panel = panel();
+        LinearLayout window = panel(), panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
 
         TextView title = text(item == null ? "새 항목" : "항목 수정", 18, ink, true);
         panel.addView(title, wrap());
@@ -228,11 +229,13 @@ public class AddActivity extends MemoActivity {
         ok.setOnClickListener(x -> save());
         buttons.addView(cancel, wrap());
         buttons.addView(ok, wrap());
-        panel.addView(buttons, margins(0, 14, 0, 0));
 
+        // The buttons stay in sight above the keyboard, and the rest scrolls
         ScrollView scroll = new ScrollView(this);
         scroll.addView(panel, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        setContentView(scroll);
+        window.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        window.addView(buttons, margins(0, 14, 0, 0));
+        setContentView(window);
         refresh();
         content.requestFocus();
     }

@@ -43,6 +43,11 @@ abstract class MemoActivity extends Activity {
 
     @Override
     public void setContentView(View v) {
+        // A dialog as high as its content is not measured again by itself when the keyboard takes room from it
+        v.setOnApplyWindowInsetsListener((view, insets) -> {
+            view.post(view::requestLayout);
+            return view.onApplyWindowInsets(insets);
+        });
         super.setContentView(font(v));
     }
 
