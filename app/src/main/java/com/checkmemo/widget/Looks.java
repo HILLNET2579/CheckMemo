@@ -4,13 +4,16 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
  * What the user made for the looks of the app, without Android, so that it can be tested on a PC. It is kept apart
  * from the memos: {app, themes:[{uid, name, ground, ink, accent}], words:[{on, off}], last:{on, off}, base:{on, off}}.
  * A theme is named by a string: "0" to "3" for a preset, or the uid of a saved one. "app" is the theme of the app.
- * A widget has its own settings, {theme}, or none while it follows the app.
+ * "size", "checked" and "strike" say how widgets show their items; without them it is as it was before there was a choice.
+ * A widget has its own settings, {theme, size, checked, strike}, or none while it follows the app.
  */
 final class Looks {
     private Looks() {}
@@ -133,10 +136,28 @@ final class Looks {
 
     // ---- the settings that a widget shows ----
 
+    /** size: of the words in a widget. */
+    static final int SMALL = 0, NORMAL = 1, LARGE = 2;
+    /** checked: whether checked items keep their place, go to the end, or are folded away. */
+    static final int KEEP = 0, DOWN = 1, HIDE = 2;
+
     /** own: the settings of a widget, or null when it follows the app. A theme that is gone gives way to that of the app. */
     static JSONObject look(JSONObject l, JSONObject own) throws JSONException {
         String app = l.optString("app"), theme = own == null ? app : own.optString("theme");
-        return new JSONObject().put("theme", exists(l, theme) ? theme : exists(l, app) ? app : FIRST);
+        return new JSONObject().put("theme", exists(l, theme) ? theme : exists(l, app) ? app : FIRST)
+                .put("size", oneOf3(l, own, "size", NORMAL))
+                .put("checked", oneOf3(l, own, "checked", KEEP))
+                .put("strike", own != null && own.has("strike") ? own.optBoolean("strike") : l.optBoolean("strike"));
+    }
+
+    private static int oneOf3(JSONObject l, JSONObject own, String key, int normal) {
+        int v = own != null && own.has(key) ? own.optInt(key, normal) : l.optInt(key, normal);
+        return v < 0 || v > 2 ? normal : v;
+    }
+
+    /** Sets one of the settings of the app, which the widgets follow. */
+    static void setDefault(JSONObject l, String key, Object value) throws JSONException {
+        l.put(key, value);
     }
 
     /** The settings of a widget after one change. The others stay as they are shown now. */
@@ -218,6 +239,29 @@ final class Looks {
     static String lastWord(JSONObject l, boolean on) {
         JSONObject last = l.optJSONObject("last");
         return last == null ? "" : last.optString(on ? "on" : "off");
+    }
+
+    private static boolean ticked(JSONObject it) {
+        return it != null && State.isCheck(it) && it.optBoolean("check");
+    }
+
+    static int checkedCount(JSONArray items) {
+        int n = 0;
+        for (int i = 0; i < items.length(); i++) if (ticked(items.optJSONObject(i))) n++;
+        return n;
+    }
+
+    /** The items in the order that a widget shows them. open: hidden items are unfolded, each in its place. */
+    static List<JSONObject> arrange(JSONArray items, int checked, boolean open) {
+        List<JSONObject> shown = new ArrayList<>(), end = new ArrayList<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.optJSONObject(i);
+            if (it == null) continue;
+            if (!ticked(it) || checked == KEEP || checked == HIDE && open) shown.add(it);
+            else if (checked == DOWN) end.add(it);
+        }
+        shown.addAll(end);
+        return shown;
     }
 
     // ---- export and import ----

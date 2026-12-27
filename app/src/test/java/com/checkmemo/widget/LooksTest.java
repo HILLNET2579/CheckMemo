@@ -250,4 +250,60 @@ public class LooksTest {
         assertFalse(Looks.export(l).has("base"));
         assertEquals("있음", Looks.base(l.put("base", new JSONObject().put("on", "a")), true));
     }
+
+    private static JSONArray items() throws Exception {
+        JSONArray a = new JSONArray();
+        a.put(new JSONObject().put("text", "a").put("check", true));
+        a.put(new JSONObject().put("text", "b"));
+        a.put(new JSONObject().put("text", "c").put("check", false));
+        a.put(new JSONObject().put("text", "d").put("check", true));
+        return a;
+    }
+
+    private static String order(JSONArray items, int checked, boolean open) {
+        StringBuilder out = new StringBuilder();
+        for (JSONObject it : Looks.arrange(items, checked, open)) out.append(it.optString("text"));
+        return out.toString();
+    }
+
+    @Test
+    public void checkedItemsStaySinkOrHide() throws Exception {
+        JSONArray items = items();
+        String before = items.toString();
+        assertEquals("abcd", order(items, Looks.KEEP, false));
+        assertEquals("bcad", order(items, Looks.DOWN, false));
+        assertEquals("bc", order(items, Looks.HIDE, false));
+        assertEquals("abcd", order(items, Looks.HIDE, true));
+        assertEquals(2, Looks.checkedCount(items));
+        assertEquals("the memos stay as they are", before, items.toString());
+    }
+
+    @Test
+    public void theLookStartsAsItWas() throws Exception {
+        JSONObject look = Looks.look(Looks.empty(), null);
+        assertEquals(Looks.NORMAL, look.getInt("size"));
+        assertEquals(Looks.KEEP, look.getInt("checked"));
+        assertFalse(look.getBoolean("strike"));
+    }
+
+    @Test
+    public void aChangedWidgetTakesOverTheRestAndStaysApart() throws Exception {
+        JSONObject l = Looks.empty();
+        Looks.setDefault(l, "size", Looks.LARGE);
+        JSONObject own = Looks.change(l, null, "checked", Looks.HIDE);
+        Looks.setDefault(l, "size", Looks.SMALL);
+        assertEquals(Looks.LARGE, Looks.look(l, own).getInt("size"));
+        assertEquals(Looks.HIDE, Looks.look(l, own).getInt("checked"));
+        assertEquals(Looks.SMALL, Looks.look(l, null).getInt("size"));
+        assertEquals(Looks.KEEP, Looks.look(l, null).getInt("checked"));
+    }
+
+    @Test
+    public void missingOrOddValuesFallBack() throws Exception {
+        JSONObject l = Looks.empty();
+        Looks.setDefault(l, "size", Looks.LARGE);
+        assertEquals("saved before there were sizes", Looks.LARGE, Looks.look(l, new JSONObject().put("theme", "1")).getInt("size"));
+        Looks.setDefault(l, "size", 9);
+        assertEquals(Looks.NORMAL, Looks.look(l, null).getInt("size"));
+    }
 }
