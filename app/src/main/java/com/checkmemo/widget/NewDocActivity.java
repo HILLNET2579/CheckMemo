@@ -161,6 +161,7 @@ public class NewDocActivity extends MemoActivity {
             filling = false;
         }
         for (JSONObject t : all) list.addView(font(row(t, t == now)), match());
+        replayTouch();
     }
 
     private View row(JSONObject t, boolean on) {

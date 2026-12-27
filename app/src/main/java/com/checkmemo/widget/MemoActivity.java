@@ -1,19 +1,25 @@
 package com.checkmemo.widget;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.res.ColorStateList;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
@@ -51,6 +57,69 @@ abstract class MemoActivity extends Activity {
             return view.onApplyWindowInsets(insets);
         });
         super.setContentView(font(v));
+        replayTouch();
+    }
+
+    // ---- a touch on a view that is made again at once ----
+
+    /** The place of the view that was touched last, or null; where that was, and when the finger left. */
+    private Rect touched;
+    private float touchX, touchY;
+    private long touchEnd;
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            touchX = e.getRawX();
+            touchY = e.getRawY();
+            touchEnd = 0;
+            View v = touchable(getWindow().getDecorView());
+            touched = v == null ? null : place(v);
+        } else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
+            touchEnd = e.getEventTime();
+            // A swipe is not a tap
+            if (Math.hypot(e.getRawX() - touchX, e.getRawY() - touchY) > ViewConfiguration.get(this).getScaledTouchSlop()) touched = null;
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
+    private static Rect place(View v) {
+        int[] at = new int[2];
+        v.getLocationOnScreen(at);
+        return new Rect(at[0], at[1], at[0] + v.getWidth(), at[1] + v.getHeight());
+    }
+
+    /** The innermost view at the last touch that answers to a tap. */
+    private View touchable(View v) {
+        if (v.getVisibility() != View.VISIBLE || !place(v).contains((int) touchX, (int) touchY)) return null;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = g.getChildCount() - 1; i >= 0; i--) {
+                View in = touchable(g.getChildAt(i));
+                if (in != null) return in;
+            }
+        }
+        return v.isClickable() ? v : null;
+    }
+
+    /** When a tap makes the views again, its ripple goes with the old one. This shows it on the view that took its place. */
+    void replayTouch() {
+        if (touched == null || SystemClock.uptimeMillis() - touchEnd > 300) return;
+        // Once the new views are laid out, and scrolled to where they were
+        getWindow().getDecorView().postDelayed(() -> {
+            View v = touched == null ? null : touchable(getWindow().getDecorView());
+            if (v == null || v instanceof Switch) return;
+            Rect now = place(v);
+            if (Math.abs(now.left - touched.left) > dp(8) || Math.abs(now.top - touched.top) > dp(8)) return;
+            boolean bare = v.getForeground() == null;
+            if (bare) press(v, 8);
+            Drawable ripple = v.getForeground();
+            // Not through setPressed(): a button may have become disabled by the tap
+            ripple.setHotspot(touchX - now.left, touchY - now.top);
+            ripple.setState(new int[]{android.R.attr.state_enabled, android.R.attr.state_pressed});
+            v.postDelayed(() -> ripple.setState(v.getDrawableState()), 100);
+            if (bare) v.postDelayed(() -> v.setForeground(null), 600);
+        }, 50);
     }
 
     /** Gives all words in a view the font of the app, also those in the windows of the system. */
@@ -165,6 +234,13 @@ abstract class MemoActivity extends Activity {
             v.setTypeface(regular);
         }
         v.setSelected(on);
+        // The ink cannot be seen on the accent
+        if (v.getForeground() instanceof RippleDrawable) ((RippleDrawable) v.getForeground()).setColor(touch(on));
+    }
+
+    /** The color of a touch, on the accent or on the ground. */
+    ColorStateList touch(boolean onTheAccent) {
+        return ColorStateList.valueOf(onTheAccent ? withAlpha(onAccent, 0.24f) : withAlpha(ink, 0.14f));
     }
 
     EditText field(String hint, int max) {
@@ -205,8 +281,23 @@ abstract class MemoActivity extends Activity {
         return press(v, 12);
     }
 
-    Switch toggle(String name, boolean on) {
+    /** A row with a switch. A touch shows on the whole row, or only on the switch when that is what was touched. */
+    @SuppressLint("ClickableViewAccessibility")
+    Switch toggle(String name, boolean on, float radius) {
         Switch s = new Switch(this);
+        s.setBackground(null);
+        press(s, radius);
+        s.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() != MotionEvent.ACTION_DOWN) return false;
+            Rect t = s.getTrackDrawable().getBounds();
+            if (e.getX() < t.left - dp(8) || e.getX() > t.right + dp(8)) {
+                press(s, radius);
+            } else {
+                Drawable shape = new InsetDrawable(round(0xFFFFFFFF, t.height() / 2, 0, 0), t.left, t.top, s.getWidth() - t.right, s.getHeight() - t.bottom);
+                s.setForeground(new RippleDrawable(ColorStateList.valueOf(withAlpha(s.isChecked() ? onAccent : ground, 0.4f)), null, shape));
+            }
+            return false;
+        });
         s.setText(name);
         s.setTextSize(16);
         s.setTextColor(ink);

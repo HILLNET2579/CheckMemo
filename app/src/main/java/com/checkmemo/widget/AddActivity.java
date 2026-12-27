@@ -398,6 +398,8 @@ public class AddActivity extends MemoActivity {
         CheckBox auto = new CheckBox(this);
         auto.setText("목표일 다음 날 자동 삭제");
         auto.setTextColor(ink);
+        auto.setBackground(null);
+        press(auto, 8);
         auto.setButtonTintList(ColorStateList.valueOf(accent));
         auto.setChecked(autoDelete);
         Runnable paint = () -> {

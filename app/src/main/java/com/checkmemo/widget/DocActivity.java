@@ -126,6 +126,7 @@ public class DocActivity extends ScreenActivity {
         n.setCompoundDrawablesRelative(null, null, pencil, null);
         n.setCompoundDrawablePadding(dp(8));
         n.setOnClickListener(v -> type(NAME));
+        press(n, 8);
         // Only as wide as the name, so that the pencil stands next to it
         LinearLayout side = new LinearLayout(this);
         side.addView(n, wrap());
@@ -176,6 +177,7 @@ public class DocActivity extends ScreenActivity {
             text.setMinHeight(dp(44));
             text.setGravity(Gravity.CENTER_VERTICAL);
             text.setOnClickListener(v -> type(id));
+            press(text, 8);
             middle.addView(text, match());
         }
         if (below) middle.addView(text(day, 13, today.equals(due) ? ink : soft, true), match());

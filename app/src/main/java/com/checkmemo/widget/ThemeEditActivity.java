@@ -90,6 +90,7 @@ public class ThemeEditActivity extends MemoActivity {
                 cell.setBackground(round(color, dp(6), dp(1), track));
                 cell.setContentDescription(Palette.hex(color));
                 cell.setOnClickListener(v -> pick(color));
+                press(cell, 6, Palette.derive(color, color, color).onAccent);
                 cells[i][k] = cell;
                 LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(30), 1f);
                 p.setMargins(dp(1), dp(1), dp(1), dp(1));

@@ -130,7 +130,7 @@ public class MenuActivity extends ScreenActivity {
     private void openButtons() {
         LinearLayout p = panel();
         p.addView(text("항목 버튼 표시", 18, ink, true), match());
-        Switch edit = toggle("연필 (수정)", Store.wantsEdit(this)), delete = toggle("휴지통 (삭제)", Store.wantsDelete(this));
+        Switch edit = toggle("연필 (수정)", Store.wantsEdit(this), 8), delete = toggle("휴지통 (삭제)", Store.wantsDelete(this), 8);
         p.addView(edit, margins(0, 10, 0, 0));
         p.addView(delete, match());
         p.addView(text("버튼을 꺼도 스와이프로 수정하고 삭제할 수 있어요. 스와이프에 없는 동작의 버튼은 계속 보여요.", 13, soft, false), margins(0, 8, 0, 0));
@@ -139,12 +139,24 @@ public class MenuActivity extends ScreenActivity {
 
     // ---- the look of the app and of the widgets that follow it ----
 
+    private boolean still;
+
+    @Override
+    void redraw() {
+        if (!still) super.redraw();
+    }
+
     private View strike(boolean on) {
-        Switch s = toggle("취소선", on);
+        Switch s = toggle("취소선", on, 0);
         s.setTextSize(17);
         s.setMinHeight(dp(56));
         s.setPadding(dp(16), 0, dp(16), 0);
-        s.setOnCheckedChangeListener((v, to) -> useLook("strike", to));
+        s.setOnCheckedChangeListener((v, to) -> {
+            // The screen shows it already, and made again it would cut off the move of the switch
+            still = true;
+            useLook("strike", to);
+            still = false;
+        });
         return s;
     }
 
@@ -243,7 +255,7 @@ public class MenuActivity extends ScreenActivity {
         p.addView(bar, match());
         LinearLayout ends = new LinearLayout(this);
         ends.addView(label("빠르게"), weight());
-        TextView reset = label("기본값 " + Store.HOLD_MS + "ms");
+        TextView reset = press(label("기본값 " + Store.HOLD_MS + "ms"), 10);
         reset.setGravity(Gravity.CENTER);
         reset.setMinHeight(dp(40));
         reset.setOnClickListener(v -> bar.setProgress((Store.HOLD_MS - HOLD_MIN) / HOLD_STEP));

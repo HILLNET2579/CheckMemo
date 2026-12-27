@@ -198,7 +198,7 @@ abstract class ScreenActivity extends MemoActivity {
         b.setBackground(round(accent, dp(26), 0, 0));
         b.setOnClickListener(tap);
         // The words of the button are the opposite of the ink, and so is the touch
-        b.setForeground(new RippleDrawable(ColorStateList.valueOf(withAlpha(onAccent, 0.24f)), null, round(0xFFFFFFFF, dp(26), 0, 0)));
+        b.setForeground(new RippleDrawable(touch(true), null, round(0xFFFFFFFF, dp(26), 0, 0)));
         return b;
     }
 }

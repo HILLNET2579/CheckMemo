@@ -26,12 +26,14 @@ public class LookActivity extends MemoActivity {
         LinearLayout panel = panel();
         panel.addView(text("이 위젯 설정", 18, ink, true), margins(0, 0, 0, 8));
 
-        Switch follow = toggle("앱 설정 따르기", Store.widgetLook(this, widgetId) == null);
+        Switch follow = toggle("앱 설정 따르기", Store.widgetLook(this, widgetId) == null, 8);
         follow.setOnCheckedChangeListener((v, on) -> {
+            if (on == (Store.widgetLook(this, widgetId) == null)) return;
             // Turned off, it keeps what it shows
             Store.setWidgetLook(this, widgetId, on ? null : Store.look(this, 0));
             MemoWidget.updateAll(this);
-            show();
+            // The switch moves first; then the rest shows what the widget has now
+            v.postDelayed(this::show, 250);
         });
         panel.addView(follow, match());
 
@@ -47,10 +49,10 @@ public class LookActivity extends MemoActivity {
 
         JSONObject look = Store.look(this, widgetId);
         int[] values = {0, 1, 2};
-        choices(panel, "글자 크기", new String[]{"작게", "보통", "크게"}, values, look.optInt("size"), v -> set("size", v));
-        choices(panel, "체크한 항목", new String[]{"그대로", "아래로", "숨기기"}, values, look.optInt("checked"), v -> set("checked", v));
-        Switch strike = toggle("취소선", look.optBoolean("strike"));
-        strike.setOnCheckedChangeListener((v, on) -> set("strike", on));
+        choices(panel, "글자 크기", new String[]{"작게", "보통", "크게"}, values, look.optInt("size"), v -> set(follow, "size", v));
+        choices(panel, "체크한 항목", new String[]{"그대로", "아래로", "숨기기"}, values, look.optInt("checked"), v -> set(follow, "checked", v));
+        Switch strike = toggle("취소선", look.optBoolean("strike"), 8);
+        strike.setOnCheckedChangeListener((v, on) -> set(follow, "strike", on));
         panel.addView(strike, margins(0, 10, 0, 0));
 
         LinearLayout buttons = new LinearLayout(this);
@@ -67,8 +69,9 @@ public class LookActivity extends MemoActivity {
         now.post(() -> now.scrollTo(0, y));
     }
 
-    private void set(String key, Object value) {
+    /** The window shows the change already, except that the widget no longer follows the app. */
+    private void set(Switch follow, String key, Object value) {
         useLook(key, value);
-        show();
+        follow.setChecked(false);
     }
 }
