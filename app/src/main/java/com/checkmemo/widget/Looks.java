@@ -10,7 +10,8 @@ import java.util.UUID;
 
 /**
  * What the user made for the looks of the app, without Android, so that it can be tested on a PC. It is kept apart
- * from the memos: {app, themes:[{uid, name, ground, ink, accent}], words:[{on, off}], last:{on, off}, base:{on, off}}.
+ * from the memos: {app, themes:[{uid, name, ground, ink, accent}], words:[{on, off}], last:{on, off}, base:{on, off},
+ * templates: see Templates}.
  * A theme is named by a string: "0" to "3" for a preset, or the uid of a saved one. "app" is the theme of the app.
  * "size", "checked" and "strike" say how widgets show their items; without them it is as it was before there was a choice.
  * A widget has its own settings, {theme, size, checked, strike}, or none while it follows the app.
@@ -121,7 +122,7 @@ final class Looks {
         return t.put("name", cut(name, NAME_MAX));
     }
 
-    private static String cut(String s, int max) {
+    static String cut(String s, int max) {
         String t = s.trim();
         return t.length() > max ? t.substring(0, max).trim() : t;
     }
@@ -273,7 +274,7 @@ final class Looks {
 
     /** What goes into the file: what was made, but not what is chosen on this device. */
     static JSONObject export(JSONObject l) throws JSONException {
-        return new JSONObject().put("themes", themes(l)).put("words", words(l));
+        return new JSONObject().put("themes", themes(l)).put("words", words(l)).put("templates", Templates.saved(l));
     }
 
     /**
@@ -282,7 +283,7 @@ final class Looks {
      */
     static boolean take(JSONObject l, JSONObject part) throws JSONException {
         if (part == null) return false;
-        boolean full = false;
+        boolean full = Templates.take(l, part.optJSONArray("templates"));
         JSONArray themes = part.optJSONArray("themes"), words = part.optJSONArray("words");
         for (int i = 0; themes != null && i < themes.length(); i++) {
             JSONObject t = themes.optJSONObject(i);

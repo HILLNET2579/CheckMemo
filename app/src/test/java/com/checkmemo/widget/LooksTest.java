@@ -316,4 +316,63 @@ public class LooksTest {
         Looks.setDefault(l, "day", 7);
         assertEquals(DDay.COUNT, Looks.day(l));
     }
+
+    private static JSONObject template(String uid, Object name, Object items) throws Exception {
+        return new JSONObject().put("uid", uid).put("name", name).put("items", items);
+    }
+
+    private static JSONArray list(Object... all) {
+        JSONArray a = new JSONArray();
+        for (Object o : all) a.put(o);
+        return a;
+    }
+
+    @Test
+    public void templatesTravelWithTheFile() throws Exception {
+        JSONObject s = State.open(null, 1).state, l = Looks.empty();
+        long doc = State.addDoc(s, "여행", 1);
+        State.add(s, doc, State.fields("여권", true, "챙김", "아직"), 2);
+        Templates.save(l, State.doc(s, doc), false);
+        JSONObject file = Looks.export(l), other = Looks.empty();
+        assertEquals("the built-in ones are not in the file", 1, file.getJSONArray("templates").length());
+        assertFalse(Looks.take(other, file));
+        assertFalse(Looks.take(other, file));
+        assertEquals(3, Templates.all(other).size());
+        assertEquals(Templates.all(l).get(2).toString(), Templates.all(other).get(2).toString());
+    }
+
+    @Test
+    public void brokenTemplatesAreSkipped() throws Exception {
+        JSONObject item = new JSONObject().put("text", "a").put("in", 3);
+        JSONArray broken = list(7, template("u1", " ", list(item)), template("u2", "b", 5), template("u3", "c", new JSONArray()),
+                template("u4", "d", list(new JSONObject().put("text", " "))), template("cart", "e", list(item)), template("", "f", list(item)),
+                template("ok", "g", list(item, new JSONObject().put("text", ""), 9)));
+        JSONObject l = Looks.empty();
+        assertFalse(Looks.take(l, new JSONObject().put("templates", broken)));
+        assertEquals(3, Templates.all(l).size());
+        JSONArray items = Templates.all(l).get(2).getJSONArray("items");
+        assertEquals(1, items.length());
+        assertFalse(items.getJSONObject(0).has("in"));
+        assertFalse(Looks.take(l, new JSONObject().put("templates", 7)));
+    }
+
+    @Test
+    public void templatesWithoutRoomAreReported() throws Exception {
+        JSONObject item = new JSONObject().put("text", "a"), l = Looks.empty();
+        JSONArray many = new JSONArray();
+        for (int i = 0; i <= Templates.MAX; i++) many.put(template("u" + i, "t" + i, list(item)));
+        assertTrue(Looks.take(l, new JSONObject().put("templates", many)));
+        assertEquals(2 + Templates.MAX, Templates.all(l).size());
+    }
+
+    @Test
+    public void dataFromBeforeTemplatesStillWorks() throws Exception {
+        JSONObject s = State.open(null, 1).state, l = Looks.empty();
+        l.remove("templates");
+        assertEquals(2, Templates.all(l).size());
+        long doc = State.addDoc(s, "여행", 1);
+        State.add(s, doc, State.fields("여권", false, null, null), 2);
+        assertEquals(Templates.Saved.YES, Templates.save(l, State.doc(s, doc), false));
+        assertEquals(3, Templates.all(l).size());
+    }
 }

@@ -1,0 +1,101 @@
+package com.checkmemo.widget;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.time.LocalDate;
+import java.util.List;
+
+public class TemplatesTest {
+
+    private JSONObject s, l;
+    private long doc;
+
+    @Before
+    public void start() throws Exception {
+        s = State.open(null, 1).state;
+        l = Looks.empty();
+        doc = State.addDoc(s, "여행", 1);
+        State.add(s, doc, State.fields("여권", true, "챙김", "아직", "2027-01-01", true), 2);
+        State.add(s, doc, State.fields("일찍 출발", false, null, null), 3);
+        State.apply(s, doc, "toggle", State.items(State.doc(s, doc)).getJSONObject(0).getLong("id"), 4);
+    }
+
+    private JSONArray made(JSONObject t) throws Exception {
+        long id = Templates.make(s, "새것", t, LocalDate.of(2026, 12, 30), 10);
+        return State.items(State.doc(s, id));
+    }
+
+    @Test
+    public void aTemplateKeepsTheWordsButNotTheTicksOrDates() throws Exception {
+        assertEquals(Templates.Saved.YES, Templates.save(l, State.doc(s, doc), false));
+        JSONArray items = made(Templates.all(l).get(2));
+        JSONObject first = items.getJSONObject(0);
+        assertEquals("여권", first.getString("text"));
+        assertEquals("챙김", first.getString("on"));
+        assertFalse(first.getBoolean("check"));
+        assertFalse(first.has("due") || first.has("autoDelete"));
+        assertFalse(State.isCheck(items.getJSONObject(1)));
+    }
+
+    @Test
+    public void savingAgainAsksAndThenReplaces() throws Exception {
+        Templates.save(l, State.doc(s, doc), false);
+        String uid = Templates.all(l).get(2).getString("uid");
+        State.add(s, doc, State.fields("충전기", true, null, null), 5);
+        assertEquals(Templates.Saved.EXISTS, Templates.save(l, State.doc(s, doc), false));
+        assertEquals(2, Templates.all(l).get(2).getJSONArray("items").length());
+        assertEquals(Templates.Saved.YES, Templates.save(l, State.doc(s, doc), true));
+        assertEquals(3, Templates.all(l).size());
+        assertEquals(3, Templates.all(l).get(2).getJSONArray("items").length());
+        assertEquals(uid, Templates.all(l).get(2).getString("uid"));
+    }
+
+    @Test
+    public void emptyDocumentsAndFullListsAreRefused() throws Exception {
+        long empty = State.addDoc(s, "빈 것", 5);
+        assertEquals(Templates.Saved.EMPTY, Templates.save(l, State.doc(s, empty), false));
+        for (int i = 0; i < Templates.MAX; i++) {
+            State.renameDoc(s, doc, "t" + i, 6);
+            assertEquals(Templates.Saved.YES, Templates.save(l, State.doc(s, doc), false));
+        }
+        assertEquals("replacing needs no room", Templates.Saved.YES, Templates.save(l, State.doc(s, doc), true));
+        State.renameDoc(s, doc, "one more", 7);
+        assertEquals(Templates.Saved.FULL, Templates.save(l, State.doc(s, doc), false));
+    }
+
+    @Test
+    public void theBuiltInOnesStay() throws Exception {
+        List<JSONObject> all = Templates.all(l);
+        assertEquals("장바구니", all.get(0).getString("name"));
+        assertEquals("기능 예시", all.get(1).getString("name"));
+        assertFalse(Templates.remove(l, all.get(0).getString("uid")));
+        assertEquals(5, made(all.get(0)).length());
+        JSONArray tour = made(all.get(1));
+        assertEquals("우산 (눌러서 상태를 바꿔요)", tour.getJSONObject(2).getString("text"));
+        assertEquals("있음", tour.getJSONObject(2).getString("on"));
+        assertEquals("여행 숙소 (눌러서 상태를 바꿔요)", tour.getJSONObject(3).getString("text"));
+        assertEquals("2027-01-02", tour.getJSONObject(4).getString("due"));
+        assertFalse(tour.getJSONObject(4).has("in"));
+    }
+
+    @Test
+    public void aNewDocumentHasNothingToUndo() throws Exception {
+        long id = Templates.make(s, "장보기", Templates.all(l).get(0), LocalDate.of(2026, 12, 30), 10);
+        assertFalse(State.canUndo(State.doc(s, id)));
+        assertEquals(-1, Templates.make(s, " ", Templates.all(l).get(0), LocalDate.of(2026, 12, 30), 10));
+    }
+
+    @Test
+    public void noDocumentIsMadeWhenThereAreTooMany() throws Exception {
+        while (State.addDoc(s, "d", 5) >= 0) { }
+        String before = s.toString();
+        assertEquals(-1, Templates.make(s, "장보기", Templates.all(l).get(0), LocalDate.of(2026, 12, 30), 10));
+        assertEquals(before, s.toString());
+    }
+}
