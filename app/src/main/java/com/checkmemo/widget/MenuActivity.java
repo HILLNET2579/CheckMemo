@@ -1,6 +1,8 @@
 package com.checkmemo.widget;
 
 import android.app.AlertDialog;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.app.Dialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -31,6 +33,8 @@ public class MenuActivity extends ScreenActivity {
 
     /** An example of each way to show a date. */
     private static final String[] DAYS = {"D-3", "3일 남음", "12월 31일"};
+    private static final String[] SIZES = {"작게", "보통", "크게"}, CHECKED = {"그대로", "아래로", "숨기기"};
+    private static final String ABOUT = "앱 설정을 따르는 위젯이 이렇게 보여요";
     private static final int EXPORT = 1, IMPORT = 2;
     private static final int MAX_FILE = 10_000_000;
     private static final int HOLD_MIN = 200, HOLD_MAX = 1000, HOLD_STEP = 50;
@@ -63,13 +67,20 @@ public class MenuActivity extends ScreenActivity {
         View back = icon(R.drawable.ic_back, "뒤로");
         back.setOnClickListener(v -> finish());
         LinearLayout list = column();
-        list.addView(text("앱 설정", 14, soft, true), margins(16, 12, 0, 0));
+        JSONObject look = Store.look(this, 0), l = Store.looks(this);
+        list.addView(text("화면", 14, soft, true), margins(16, 12, 0, 0));
         list.addView(group(
-                entry("기본 설정", "테마, 글자 크기, 체크한 항목", () -> startActivity(new Intent(this, LookActivity.class))),
-                entry("날짜 표시", DAYS[Looks.day(Store.looks(this))], this::openDay),
-                entry("스와이프 설정", "← " + name(Store.swipe(this, true)) + "   → " + name(Store.swipe(this, false)), this::openSwipe),
+                entry("테마", Th.of(this, 0).name(), () -> startActivity(new Intent(this, ThemeActivity.class))),
+                entry("날짜 표시", DAYS[Looks.day(l)], () -> pick("날짜 표시", "앱과 모든 위젯에서 이렇게 보여요", DAYS, "day", Looks.day(l))),
+                strike(look.optBoolean("strike")),
+                entry("위젯 글자 크기", SIZES[look.optInt("size")], () -> pick("위젯 글자 크기", ABOUT, SIZES, "size", look.optInt("size"))),
+                entry("위젯의 체크한 항목", CHECKED[look.optInt("checked")], () -> pick("위젯의 체크한 항목", ABOUT, CHECKED, "checked", look.optInt("checked"))),
+                entry("모든 위젯에 적용", "따로 설정한 위젯도 앱 설정 따르기", this::askAll)), margins(0, 8, 0, 0));
+        list.addView(text("상호작용", 14, soft, true), margins(16, 28, 0, 0));
+        list.addView(group(
+                entry("기본 체크 이름", Looks.base(l, true) + "/" + Looks.base(l, false), this::openBase),
                 entry("항목 버튼 표시", buttons(), this::openButtons),
-                entry("기본 체크 이름", Looks.base(Store.looks(this), true) + "/" + Looks.base(Store.looks(this), false), this::openBase),
+                entry("스와이프 설정", "← " + name(Store.swipe(this, true)) + "   → " + name(Store.swipe(this, false)), this::openSwipe),
                 entry("반응 속도", "꾹 누르기 " + Store.holdMs(this) + "ms", this::openHold)), margins(0, 8, 0, 0));
         list.addView(text("백업", 14, soft, true), margins(16, 28, 0, 0));
         list.addView(group(
@@ -126,20 +137,40 @@ public class MenuActivity extends ScreenActivity {
         window(p, () -> Store.setButtons(this, edit.isChecked(), delete.isChecked()));
     }
 
-    // ---- dates ----
+    // ---- the look of the app and of the widgets that follow it ----
 
-    private void openDay() {
-        int[] now = {Looks.day(Store.looks(this))};
+    private View strike(boolean on) {
+        Switch s = toggle("취소선", on);
+        s.setTextSize(17);
+        s.setMinHeight(dp(56));
+        s.setPadding(dp(16), 0, dp(16), 0);
+        s.setOnCheckedChangeListener((v, to) -> useLook("strike", to));
+        return s;
+    }
+
+    /** A window with three choices, which are saved as 0 to 2. */
+    private void pick(String title, String about, String[] names, String key, int value) {
+        int[] now = {value};
         LinearLayout p = panel();
-        p.addView(text("날짜 표시", 18, ink, true), match());
-        choices(p, "앱과 모든 위젯에서 이렇게 보여요", DAYS, new int[]{DDay.COUNT, DDay.LEFT, DDay.DATE}, now[0], v -> now[0] = v);
-        window(p, () -> {
-            Store.editLooks(this, l -> {
-                Looks.setDefault(l, "day", now[0]);
-                return true;
-            });
-            MemoWidget.updateAll(this);
-        });
+        p.addView(text(title, 18, ink, true), match());
+        choices(p, about, names, new int[]{0, 1, 2}, value, v -> now[0] = v);
+        window(p, () -> useLook(key, now[0]));
+    }
+
+    private void askAll() {
+        int[] ids = AppWidgetManager.getInstance(this).getAppWidgetIds(new ComponentName(this, MemoWidget.class));
+        int own = Store.ownLooks(this, ids);
+        if (own == 0) {
+            toast("모든 위젯이 앱 설정을 따르고 있어요");
+            return;
+        }
+        font(new AlertDialog.Builder(this).setTitle("위젯 " + own + "개의 설정을 바꿀까요?")
+                .setMessage("따로 정한 설정은 지워지고, 되돌릴 수 없어요.")
+                .setNegativeButton("취소", null)
+                .setPositiveButton("적용", (x, w) -> {
+                    Store.followAll(this, ids);
+                    MemoWidget.updateAll(this);
+                }).show().getWindow().getDecorView());
     }
 
     // ---- the ready-made pair of words ----
