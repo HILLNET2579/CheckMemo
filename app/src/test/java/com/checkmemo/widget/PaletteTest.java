@@ -39,14 +39,12 @@ public class PaletteTest {
     }
 
     @Test
-    public void customColorsAreOnlyUsedForTheCustomTheme() throws Exception {
+    public void unreadableColorsGiveNoPalette() throws Exception {
         JSONObject custom = new JSONObject().put("ground", "#FFFFFF").put("ink", "#111111").put("accent", "#1E3A66");
-        JSONObject s = new JSONObject().put("custom", custom);
-        assertNull(Palette.of(s.put("theme", 2)));
-        assertEquals(0xFF1E3A66, Palette.of(s.put("theme", Palette.CUSTOM)).accent);
+        assertEquals(0xFF1E3A66, Palette.of(custom).accent);
         custom.put("ink", "oops");
-        assertNull(Palette.of(s));
-        assertNull(Palette.of(new JSONObject().put("theme", Palette.CUSTOM)));
+        assertNull(Palette.of(custom));
+        assertNull(Palette.of(null));
     }
 
     @Test

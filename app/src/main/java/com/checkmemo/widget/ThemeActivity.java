@@ -34,7 +34,7 @@ public class ThemeActivity extends MemoActivity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         JSONObject s = Store.load(this);
-        theme = Palette.of(s) != null ? Palette.CUSTOM : Math.min(s.optInt("theme"), Th.NAMES.length - 1);
+        theme = s.optInt("theme") == Palette.CUSTOM && Palette.of(s.optJSONObject("custom")) != null ? Palette.CUSTOM : Math.min(s.optInt("theme"), Th.NAMES.length - 1);
         JSONObject saved = s.optJSONObject("custom");
         int[] now = {ground, ink, accent};
         for (int i = 0; i < 3; i++) {

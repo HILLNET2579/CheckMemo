@@ -1,0 +1,126 @@
+package com.checkmemo.widget;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Test;
+
+public class LooksTest {
+    private static final int[] SEA = {0xFF102030, 0xFFFFFFFF, 0xFFFFCC00};
+    private static final int[] RED = {0xFFFFFFFF, 0xFF111111, 0xFFCC0000};
+
+    private static JSONObject state(int theme, String ink) throws Exception {
+        JSONObject s = State.open(null, 1).state.put("theme", theme);
+        return ink == null ? s : s.put("custom", new JSONObject().put("ground", "#FFFFFF").put("ink", ink).put("accent", "#1E3A66"));
+    }
+
+    @Test
+    public void aPresetMovesOver() throws Exception {
+        JSONObject l = Looks.from(state(2, null));
+        assertEquals("2", l.getString("app"));
+        assertEquals(0, Looks.themes(l).length());
+    }
+
+    @Test
+    public void theCustomThemeInUseMovesOver() throws Exception {
+        JSONObject s = state(Palette.CUSTOM, "#111111");
+        String before = s.toString();
+        JSONObject l = Looks.from(s);
+        JSONObject t = Looks.theme(l, l.getString("app"));
+        assertEquals("내 테마 1", t.getString("name"));
+        assertEquals(0xFF1E3A66, Palette.of(t).accent);
+        assertEquals("the memos stay as they are", before, s.toString());
+    }
+
+    @Test
+    public void anOldCustomThemeIsKeptButNotChosen() throws Exception {
+        JSONObject l = Looks.from(state(1, "#111111"));
+        assertEquals("1", l.getString("app"));
+        assertEquals(1, Looks.themes(l).length());
+    }
+
+    @Test
+    public void unreadableOldColorsGiveTheFirstPreset() throws Exception {
+        JSONObject l = Looks.from(state(Palette.CUSTOM, "oops"));
+        assertEquals(Looks.FIRST, l.getString("app"));
+        assertEquals(0, Looks.themes(l).length());
+    }
+
+    @Test
+    public void aThemeIsAddedChangedAndRemoved() throws Exception {
+        JSONObject l = Looks.empty();
+        String id = Looks.addTheme(l, " 밤바다 ", SEA);
+        assertEquals("밤바다", Looks.theme(l, id).getString("name"));
+        assertTrue(Looks.editTheme(l, id, "노을", RED));
+        assertEquals("노을", Looks.theme(l, id).getString("name"));
+        assertEquals(0xFFCC0000, Palette.of(Looks.theme(l, id)).accent);
+        assertTrue(Looks.removeTheme(l, id));
+        assertNull(Looks.theme(l, id));
+        assertFalse(Looks.editTheme(l, id, "노을", RED));
+        assertFalse(Looks.removeTheme(l, id));
+    }
+
+    @Test
+    public void aThemeNeedsANameAndRoom() throws Exception {
+        JSONObject l = Looks.empty();
+        assertNull(Looks.addTheme(l, "  ", SEA));
+        String id = Looks.addTheme(l, "a", SEA);
+        assertFalse(Looks.editTheme(l, id, " ", RED));
+        for (int i = 1; i < Looks.MAX_THEMES; i++) assertNotNull(Looks.addTheme(l, "a", SEA));
+        assertNull(Looks.addTheme(l, "a", SEA));
+    }
+
+    @Test
+    public void theNextNameTakesTheSmallestFreeNumber() throws Exception {
+        JSONObject l = Looks.empty();
+        assertEquals("내 테마 1", Looks.nextName(l));
+        Looks.addTheme(l, "내 테마 1", SEA);
+        Looks.addTheme(l, "내 테마 3", SEA);
+        assertEquals("내 테마 2", Looks.nextName(l));
+    }
+
+    private static String theme(JSONObject l, JSONObject own) throws Exception {
+        return Looks.look(l, own).getString("theme");
+    }
+
+    @Test
+    public void aWidgetFollowsTheAppUntilItHasItsOwnTheme() throws Exception {
+        JSONObject l = Looks.empty();
+        String id = Looks.addTheme(l, "밤바다", SEA);
+        assertTrue(Looks.setApp(l, "3"));
+        assertEquals("3", theme(l, null));
+        JSONObject own = Looks.change(l, null, "theme", id);
+        assertEquals(id, theme(l, own));
+        Looks.setApp(l, "1");
+        assertEquals("its own theme stays", id, theme(l, own));
+        assertEquals("1", theme(l, null));
+        assertFalse(Looks.setApp(l, "9"));
+        assertEquals("1", theme(l, new JSONObject().put("theme", "9")));
+    }
+
+    @Test
+    public void removingAThemeInUseFallsBack() throws Exception {
+        JSONObject l = Looks.empty();
+        String id = Looks.addTheme(l, "밤바다", SEA);
+        JSONObject own = Looks.change(l, null, "theme", id);
+        Looks.setApp(l, "3");
+        Looks.removeTheme(l, id);
+        assertEquals("the widget shows the theme of the app", "3", theme(l, own));
+        String both = Looks.addTheme(l, "노을", RED);
+        own = Looks.change(l, null, "theme", both);
+        Looks.setApp(l, both);
+        Looks.removeTheme(l, both);
+        assertEquals("used by the app too", Looks.FIRST, theme(l, own));
+    }
+
+    @Test
+    public void brokenDataIsNotRead() throws Exception {
+        for (String bad : new String[]{"", "oops", "{}", "{\"themes\":3,\"words\":[]}"}) assertNull(bad, Looks.read(bad));
+        assertNotNull(Looks.read(Looks.empty().toString()));
+    }
+}

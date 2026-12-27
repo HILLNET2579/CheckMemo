@@ -15,7 +15,7 @@ final class Th {
     private final Palette custom;
 
     Th(JSONObject state) {
-        custom = Palette.of(state);
+        custom = Palette.of(state.optInt("theme") == Palette.CUSTOM ? state.optJSONObject("custom") : null);
         t = clamp(state.optInt("theme"));
     }
 

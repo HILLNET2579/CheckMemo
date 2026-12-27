@@ -1,0 +1,143 @@
+package com.checkmemo.widget;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.UUID;
+
+/**
+ * What the user made for the looks of the app, without Android, so that it can be tested on a PC. It is kept apart
+ * from the memos: {app, themes:[{uid, name, ground, ink, accent}], words:[{on, off}], last:{on, off}}.
+ * A theme is named by a string: "0" to "3" for a preset, or the uid of a saved one. "app" is the theme of the app.
+ * A widget has its own settings, {theme}, or none while it follows the app.
+ */
+final class Looks {
+    private Looks() {}
+
+    static final int MAX_THEMES = 30;
+    static final int NAME_MAX = 20;
+    static final String FIRST = "0";
+    private static final String NEW_NAME = "내 테마 ";
+    private static final String[] COLORS = {"ground", "ink", "accent"};
+
+    static JSONObject empty() throws JSONException {
+        return new JSONObject().put("app", FIRST).put("themes", new JSONArray()).put("words", new JSONArray());
+    }
+
+    /** The first time: takes the theme over from the memos, where it was before. They stay as they are. */
+    static JSONObject from(JSONObject state) throws JSONException {
+        JSONObject l = empty(), custom = state.optJSONObject("custom");
+        int theme = state.optInt("theme");
+        String saved = null;
+        if (Palette.of(custom) != null) {
+            int[] colors = new int[COLORS.length];
+            for (int i = 0; i < colors.length; i++) colors[i] = Palette.parse(custom.getString(COLORS[i]));
+            saved = addTheme(l, nextName(l), colors);
+        }
+        setApp(l, theme == Palette.CUSTOM ? saved : String.valueOf(theme));
+        return l;
+    }
+
+    /** Null when the text cannot be read. */
+    static JSONObject read(String raw) {
+        try {
+            JSONObject l = new JSONObject(raw);
+            return l.optJSONArray("themes") == null || l.optJSONArray("words") == null ? null : l;
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    // ---- themes ----
+
+    static JSONArray themes(JSONObject l) {
+        return l.optJSONArray("themes");
+    }
+
+    private static int indexOf(JSONObject l, String uid) {
+        for (int i = 0; i < themes(l).length(); i++) {
+            JSONObject t = themes(l).optJSONObject(i);
+            if (t != null && t.optString("uid").equals(uid)) return i;
+        }
+        return -1;
+    }
+
+    /** A saved theme, or null. */
+    static JSONObject theme(JSONObject l, String ref) {
+        return themes(l).optJSONObject(indexOf(l, ref));
+    }
+
+    private static boolean preset(String ref) {
+        for (int i = 0; i < Palette.CUSTOM; i++) if (String.valueOf(i).equals(ref)) return true;
+        return false;
+    }
+
+    static boolean exists(JSONObject l, String ref) {
+        return preset(ref) || theme(l, ref) != null;
+    }
+
+    static boolean setApp(JSONObject l, String ref) throws JSONException {
+        if (!exists(l, ref)) return false;
+        l.put("app", ref);
+        return true;
+    }
+
+    /** A name for a new theme, with the smallest number that is free. */
+    static String nextName(JSONObject l) {
+        for (int n = 1; ; n++) {
+            boolean taken = false;
+            for (int i = 0; i < themes(l).length(); i++) {
+                JSONObject t = themes(l).optJSONObject(i);
+                taken |= t != null && t.optString("name").equals(NEW_NAME + n);
+            }
+            if (!taken) return NEW_NAME + n;
+        }
+    }
+
+    /** colors: ground, ink, accent. Returns the uid, or null for an empty name or too many themes. */
+    static String addTheme(JSONObject l, String name, int[] colors) throws JSONException {
+        if (name.trim().isEmpty() || themes(l).length() >= MAX_THEMES) return null;
+        String uid = UUID.randomUUID().toString();
+        themes(l).put(fill(new JSONObject().put("uid", uid), name, colors));
+        return uid;
+    }
+
+    static boolean editTheme(JSONObject l, String uid, String name, int[] colors) throws JSONException {
+        JSONObject t = theme(l, uid);
+        if (t == null || name.trim().isEmpty()) return false;
+        fill(t, name, colors);
+        return true;
+    }
+
+    private static JSONObject fill(JSONObject t, String name, int[] colors) throws JSONException {
+        for (int i = 0; i < COLORS.length; i++) t.put(COLORS[i], Palette.hex(colors[i]));
+        return t.put("name", cut(name, NAME_MAX));
+    }
+
+    private static String cut(String s, int max) {
+        String t = s.trim();
+        return t.length() > max ? t.substring(0, max).trim() : t;
+    }
+
+    static boolean removeTheme(JSONObject l, String uid) throws JSONException {
+        int i = indexOf(l, uid);
+        if (i < 0) return false;
+        themes(l).remove(i);
+        if (l.optString("app").equals(uid)) l.put("app", FIRST);
+        return true;
+    }
+
+    // ---- the settings that a widget shows ----
+
+    /** own: the settings of a widget, or null when it follows the app. A theme that is gone gives way to that of the app. */
+    static JSONObject look(JSONObject l, JSONObject own) throws JSONException {
+        String app = l.optString("app"), theme = own == null ? app : own.optString("theme");
+        return new JSONObject().put("theme", exists(l, theme) ? theme : exists(l, app) ? app : FIRST);
+    }
+
+    /** The settings of a widget after one change. The others stay as they are shown now. */
+    static JSONObject change(JSONObject l, JSONObject own, String key, Object value) throws JSONException {
+        return look(l, own).put(key, value);
+    }
+}

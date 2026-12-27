@@ -25,9 +25,8 @@ final class Palette {
         return new Palette(ground, ink, accent);
     }
 
-    /** The custom colors of a state, or null when a preset is chosen or a color is unreadable. */
-    static Palette of(JSONObject s) {
-        JSONObject c = s.optInt("theme") == CUSTOM ? s.optJSONObject("custom") : null;
+    /** The colors of a saved theme, or null when there is none or a color is unreadable. */
+    static Palette of(JSONObject c) {
         if (c == null) return null;
         Integer ground = parse(c.optString("ground")), ink = parse(c.optString("ink")), accent = parse(c.optString("accent"));
         return ground == null || ink == null || accent == null ? null : derive(ground, ink, accent);
