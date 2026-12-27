@@ -182,4 +182,46 @@ public class LooksTest {
         assertEquals("확정", Looks.lastWord(l, true));
         assertEquals("", Looks.lastWord(l, false));
     }
+
+    @Test
+    public void takingAddsOnlyWhatIsMissing() throws Exception {
+        JSONObject from = Looks.empty(), to = Looks.empty();
+        String id = Looks.addTheme(from, "밤바다", SEA);
+        Looks.addWords(from, "확정", "미정");
+        JSONObject part = Looks.export(from);
+        assertFalse(Looks.take(to, part));
+        Looks.editTheme(to, id, "내 이름", RED);
+        assertFalse(Looks.take(to, part));
+        assertEquals(1, Looks.themes(to).length());
+        assertEquals("what is here stays", "내 이름", Looks.theme(to, id).getString("name"));
+        assertEquals("확정/미정", pairs(to));
+    }
+
+    @Test
+    public void takingSkipsWhatItCannotRead() throws Exception {
+        JSONObject good = new JSONObject().put("uid", "u1").put("name", "밤바다").put("ground", "#102030").put("ink", "#FFFFFF").put("accent", "#FFCC00");
+        JSONArray themes = new JSONArray().put(3)
+                .put(new JSONObject(good.toString()).put("uid", "2"))
+                .put(new JSONObject(good.toString()).put("uid", "u2").put("ink", "oops"))
+                .put(new JSONObject(good.toString()).put("uid", "u3").put("name", " "))
+                .put(good);
+        JSONArray words = new JSONArray().put("x").put(new JSONObject().put("on", "확정")).put(new JSONObject().put("on", "O").put("off", "X"));
+        JSONObject l = Looks.empty();
+        assertFalse(Looks.take(l, new JSONObject().put("themes", themes).put("words", words)));
+        assertEquals(1, Looks.themes(l).length());
+        assertEquals("밤바다", Looks.theme(l, "u1").getString("name"));
+        assertEquals("O/X", pairs(l));
+        assertFalse(Looks.take(l, new JSONObject().put("themes", 5).put("words", "no")));
+        assertFalse(Looks.take(l, null));
+    }
+
+    @Test
+    public void takingSaysWhenItIsFull() throws Exception {
+        JSONObject l = Looks.empty(), from = Looks.empty();
+        for (int i = 1; i < Looks.MAX_THEMES; i++) Looks.addTheme(l, "a", SEA);
+        Looks.addTheme(from, "b", SEA);
+        Looks.addTheme(from, "c", SEA);
+        assertTrue(Looks.take(l, Looks.export(from)));
+        assertEquals(Looks.MAX_THEMES, Looks.themes(l).length());
+    }
 }

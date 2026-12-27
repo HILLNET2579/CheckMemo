@@ -2,6 +2,7 @@ package com.checkmemo.widget;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -22,7 +23,7 @@ public class BackupTest {
         doc = State.docs(s).getJSONObject(0).getLong("id");
         add("x");
         add("y");
-        file = Backup.read(Backup.write(s));
+        file = Backup.read(Backup.write(s, Looks.empty()));
     }
 
     private void add(String text) throws Exception {
@@ -99,13 +100,6 @@ public class BackupTest {
     }
 
     @Test
-    public void themeIsNotInTheFile() throws Exception {
-        s.put("theme", 3);
-        assertFalse(Backup.write(s).contains("theme"));
-        assertEquals(3, Backup.replace(s, file, 100).getInt("theme"));
-    }
-
-    @Test
     public void otherFilesAreRefused() {
         for (String bad : new String[]{"", "hello", "{}", "[]", "{\"v\":2,\"docs\":[]}", "{\"app\":\"checkmemo\",\"v\":2,\"docs\":[]}"}) {
             assertThrows(bad, JSONException.class, () -> Backup.read(bad));
@@ -119,7 +113,7 @@ public class BackupTest {
             State.addDoc(s, "d" + i, 20);
             names.append("d").append(i);
         }
-        JSONObject r = Backup.replace(s, Backup.read(Backup.write(s)), 100);
+        JSONObject r = Backup.replace(s, Backup.read(Backup.write(s, Looks.empty())), 100);
         StringBuilder after = new StringBuilder();
         for (int i = 0; i < State.docs(r).length(); i++) after.append(State.docs(r).getJSONObject(i).getString("name"));
         assertEquals(names.toString(), after.toString());
@@ -130,6 +124,47 @@ public class BackupTest {
         State.deleteDoc(s, doc, 30);
         assertEquals("xy", texts(Backup.add(s, file)));
         assertEquals("xy", texts(Backup.replace(s, file, 100)));
-        assertThrows("nothing to export", JSONException.class, () -> Backup.read(Backup.write(s)));
+        assertThrows("nothing to export", JSONException.class, () -> Backup.read(Backup.write(s, Looks.empty())));
+    }
+
+    @Test
+    public void aFileFromBeforeStillWorks() throws Exception {
+        JSONObject old = new JSONObject(Backup.write(s, Looks.empty()));
+        old.remove("looks");
+        JSONObject f = Backup.read(old.toString());
+        assertFalse(Looks.take(Looks.empty(), f.optJSONObject("looks")));
+        assertEquals("xy", texts(Backup.replace(s, f, 100)));
+    }
+
+    @Test
+    public void theChosenThemeIsNotInTheFile() throws Exception {
+        s.put("theme", 3);
+        JSONObject l = Looks.empty();
+        Looks.setApp(l, "3");
+        JSONObject f = new JSONObject(Backup.write(s, l));
+        assertFalse(f.has("theme"));
+        assertFalse(f.getJSONObject("looks").has("app"));
+        assertEquals(3, Backup.replace(s, file, 100).getInt("theme"));
+    }
+
+    @Test
+    public void themesAndWordsAreInTheFileButNotInTheMemos() throws Exception {
+        JSONObject l = Looks.empty(), back = Looks.empty();
+        String id = Looks.addTheme(l, "밤바다", new int[]{0xFF102030, 0xFFFFFFFF, 0xFFFFCC00});
+        Looks.addWords(l, "확정", "미정");
+        JSONObject f = Backup.read(Backup.write(s, l));
+        assertEquals(2, f.getInt("v"));
+        Looks.take(back, f.optJSONObject("looks"));
+        assertEquals("밤바다", Looks.theme(back, id).getString("name"));
+        assertEquals(1, Looks.words(back).length());
+        assertFalse(Backup.add(s, f).has("looks"));
+        assertFalse(Backup.replace(s, f, 100).has("looks"));
+    }
+
+    @Test
+    public void aFileWithBrokenLooksStillGivesTheMemos() throws Exception {
+        JSONObject f = Backup.read(new JSONObject(Backup.write(s, Looks.empty())).put("looks", 7).toString());
+        assertNull(f.optJSONObject("looks"));
+        assertEquals("xy", texts(Backup.replace(s, f, 100)));
     }
 }

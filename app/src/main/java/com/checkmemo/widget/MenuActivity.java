@@ -273,7 +273,7 @@ public class MenuActivity extends ScreenActivity {
         String done = "파일로 내보냈어요";
         try (OutputStream out = getContentResolver().openOutputStream(file, "wt")) {
             if (out == null) throw new IOException();
-            out.write(Backup.write(Store.load(this)).getBytes(StandardCharsets.UTF_8));
+            out.write(Backup.write(Store.load(this), Looks.empty()).getBytes(StandardCharsets.UTF_8));
         } catch (IOException | JSONException | RuntimeException e) {
             done = "내보내지 못했어요";
         }

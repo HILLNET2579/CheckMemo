@@ -4,14 +4,17 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** The file of export and import: all documents and their items. Theme and settings are not in it. */
+/**
+ * The file of export and import: all documents and their items, and in "looks" the saved themes
+ * and pairs of words. The chosen theme and the settings are not in it.
+ */
 final class Backup {
     private Backup() {}
 
     private static final String APP = "checkmemo";
 
-    static String write(JSONObject s) throws JSONException {
-        JSONObject f = Merge.export(s).put("app", APP);
+    static String write(JSONObject s, JSONObject looks) throws JSONException {
+        JSONObject f = Merge.export(s).put("app", APP).put("looks", Looks.export(looks));
         f.remove("gone");
         // Merge.export() sorts the documents by uid; the file keeps them as they are listed here
         JSONArray docs = new JSONArray();

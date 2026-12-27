@@ -304,7 +304,7 @@ public class MergeTest {
         add(a, "secret", 20);
         op(a, "undo", null, 21);
         assertFalse(Merge.export(a).toString().contains("secret"));
-        assertFalse(Backup.write(a).contains("secret"));
+        assertFalse(Backup.write(a, Looks.empty()).contains("secret"));
         sync();
         op(a, "redo", null, 30);
         assertEquals("xysecret", texts(a));

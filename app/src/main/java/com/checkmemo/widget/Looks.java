@@ -202,4 +202,36 @@ final class Looks {
         JSONObject last = l.optJSONObject("last");
         return last == null ? "" : last.optString(on ? "on" : "off");
     }
+
+    // ---- export and import ----
+
+    /** What goes into the file: what was made, but not what is chosen on this device. */
+    static JSONObject export(JSONObject l) throws JSONException {
+        return new JSONObject().put("themes", themes(l)).put("words", words(l));
+    }
+
+    /**
+     * Adds what a file has and is not here. What is here stays, and what cannot be read is left out.
+     * Returns whether something had no room.
+     */
+    static boolean take(JSONObject l, JSONObject part) throws JSONException {
+        if (part == null) return false;
+        boolean full = false;
+        JSONArray themes = part.optJSONArray("themes"), words = part.optJSONArray("words");
+        for (int i = 0; themes != null && i < themes.length(); i++) {
+            JSONObject t = themes.optJSONObject(i);
+            Palette p = Palette.of(t);
+            if (p == null || t.optString("uid").isEmpty() || t.optString("name").trim().isEmpty() || exists(l, t.optString("uid"))) continue;
+            if (themes(l).length() < MAX_THEMES) {
+                themes(l).put(fill(new JSONObject().put("uid", t.optString("uid")), t.optString("name"), new int[]{p.ground, p.ink, p.accent}));
+            } else {
+                full = true;
+            }
+        }
+        for (int i = 0; words != null && i < words.length(); i++) {
+            JSONObject w = words.optJSONObject(i);
+            if (w != null && addWords(l, w.optString("on"), w.optString("off")) == Added.FULL) full = true;
+        }
+        return full;
+    }
 }
