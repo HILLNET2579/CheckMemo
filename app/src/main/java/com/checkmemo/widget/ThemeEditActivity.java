@@ -49,11 +49,16 @@ public class ThemeEditActivity extends MemoActivity {
             Integer c = saved == null ? null : Palette.parse(saved.optString(KEYS[i]));
             colors[i] = c == null ? now[i] : c;
         }
+        if (state != null) {
+            System.arraycopy(state.getIntArray("colors"), 0, colors, 0, colors.length);
+            role = state.getInt("role");
+        }
 
         LinearLayout panel = panel();
         panel.addView(text(uid == null ? "새 테마" : "테마 수정", 18, ink, true), match());
         panel.addView(label("이름"), margins(0, 14, 0, 4));
         name = field("테마 이름", Looks.NAME_MAX);
+        name.setId(R.id.text); // with an id, the system keeps what is typed when the window is made again
         name.setText(saved == null ? Looks.nextName(l) : saved.optString("name"));
         name.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
@@ -139,6 +144,13 @@ public class ThemeEditActivity extends MemoActivity {
         setContentView(scroll);
         show();
         refresh();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putIntArray("colors", colors);
+        out.putInt("role", role);
     }
 
     private void pick(int color) {

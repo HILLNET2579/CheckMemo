@@ -179,9 +179,10 @@ final class Looks {
         return (JSONObject) words(l).remove(at);
     }
 
-    /** Undoes removeWords(). Returns false when the pair is there again, or the list is full. */
-    static boolean putBack(JSONObject l, int at, JSONObject pair) throws JSONException {
-        if (known(l, pair) || words(l).length() >= MAX_WORDS) return false;
+    /** Undoes removeWords(), unless the pair is there again or the list is full. */
+    static Added putBack(JSONObject l, int at, JSONObject pair) throws JSONException {
+        if (known(l, pair)) return Added.KNOWN;
+        if (words(l).length() >= MAX_WORDS) return Added.FULL;
         JSONArray next = new JSONArray();
         int to = Math.min(at, words(l).length());
         for (int i = 0; i <= words(l).length(); i++) {
@@ -189,7 +190,7 @@ final class Looks {
             if (i < words(l).length()) next.put(words(l).get(i));
         }
         l.put("words", next);
-        return true;
+        return Added.YES;
     }
 
     /** Keeps the pair that was used last, for the next item. */

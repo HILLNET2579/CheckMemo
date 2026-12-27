@@ -157,8 +157,8 @@ public class LooksTest {
         for (String w : new String[]{"a", "b", "c"}) Looks.addWords(l, w, "x");
         JSONObject a = Looks.removeWords(l, 0), b = Looks.removeWords(l, 0);
         assertEquals("c/x", pairs(l));
-        assertTrue(Looks.putBack(l, 0, b));
-        assertTrue(Looks.putBack(l, 0, a));
+        assertEquals(Looks.Added.YES, Looks.putBack(l, 0, b));
+        assertEquals(Looks.Added.YES, Looks.putBack(l, 0, a));
         assertEquals("a/x b/x c/x", pairs(l));
         assertNull(Looks.removeWords(l, 9));
     }
@@ -169,7 +169,7 @@ public class LooksTest {
         Looks.addWords(l, "a", "x");
         JSONObject a = Looks.removeWords(l, 0);
         Looks.addWords(l, "a", "x");
-        assertFalse(Looks.putBack(l, 0, a));
+        assertEquals(Looks.Added.KNOWN, Looks.putBack(l, 0, a));
         assertEquals("a/x", pairs(l));
     }
 
@@ -223,5 +223,16 @@ public class LooksTest {
         Looks.addTheme(from, "c", SEA);
         assertTrue(Looks.take(l, Looks.export(from)));
         assertEquals(Looks.MAX_THEMES, Looks.themes(l).length());
+    }
+
+    @Test
+    public void aRemovedPairThatHasNoRoomIsNotTakenForPutBack() throws Exception {
+        JSONObject l = Looks.empty();
+        for (int i = 0; i < Looks.MAX_WORDS; i++) Looks.addWords(l, "a" + i, "b");
+        JSONObject gone = Looks.removeWords(l, 0);
+        Looks.addWords(l, "new", "b");
+        assertEquals(Looks.Added.FULL, Looks.putBack(l, 0, gone));
+        Looks.removeWords(l, 19);
+        assertEquals(Looks.Added.YES, Looks.putBack(l, 0, gone));
     }
 }

@@ -16,6 +16,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.time.LocalDate;
@@ -97,6 +98,21 @@ public class AddActivity extends MemoActivity {
             offText = Looks.lastWord(l, false);
         }
 
+        if (state != null) {
+            kind = state.getInt("kind");
+            style = state.getInt("style");
+            removing = state.getBoolean("removing");
+            int[] places = state.getIntArray("places");
+            String[] gone = state.getStringArray("removed");
+            for (int i = 0; i < places.length; i++) {
+                try {
+                    removed.add(new Removed(places[i], new JSONObject(gone[i])));
+                } catch (JSONException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        }
+
         LinearLayout window = panel(), panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
 
@@ -120,6 +136,8 @@ public class AddActivity extends MemoActivity {
         content = field("새 메모를 입력하세요", 0);
         content.setText(item == null ? "" : item.optString("text"));
         content.setSelection(content.getText().length());
+        // With an id, the system keeps what is typed when the window is made again
+        content.setId(R.id.text);
         content.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
             public void onTextChanged(CharSequence c, int a, int b, int d) { contentError.setVisibility(View.GONE); }
@@ -170,6 +188,8 @@ public class AddActivity extends MemoActivity {
         offField = field("미정", Looks.WORD_MAX);
         onField.setText(onText);
         offField.setText(offText);
+        onField.setId(R.id.box);
+        offField.setId(R.id.tag);
         TextWatcher typed = new TextWatcher() {
             public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
             public void onTextChanged(CharSequence c, int a, int b, int d) {}
@@ -199,6 +219,10 @@ public class AddActivity extends MemoActivity {
         if (item != null) {
             due = DDay.due(item);
             autoDelete = item.optBoolean("autoDelete");
+        }
+        if (state != null) {
+            due = (LocalDate) state.getSerializable("due");
+            autoDelete = state.getBoolean("autoDelete");
         }
         advanced = Store.advanced(this);
         advancedToggle = button("", soft);
@@ -238,6 +262,24 @@ public class AddActivity extends MemoActivity {
         setContentView(window);
         refresh();
         content.requestFocus();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putInt("kind", kind);
+        out.putInt("style", style);
+        out.putSerializable("due", due);
+        out.putBoolean("autoDelete", autoDelete);
+        out.putBoolean("removing", removing);
+        int[] places = new int[removed.size()];
+        String[] gone = new String[removed.size()];
+        for (int i = 0; i < places.length; i++) {
+            places[i] = removed.get(i).at;
+            gone[i] = removed.get(i).pair.toString();
+        }
+        out.putIntArray("places", places);
+        out.putStringArray("removed", gone);
     }
 
     private void refresh() {
@@ -313,8 +355,11 @@ public class AddActivity extends MemoActivity {
     }
 
     private void undoRemove() {
-        Removed last = removed.remove(removed.size() - 1);
-        Store.editLooks(this, l -> Looks.putBack(l, last.at, last.pair));
+        Removed last = removed.get(removed.size() - 1);
+        Looks.Added[] result = {null};
+        Store.editLooks(this, l -> (result[0] = Looks.putBack(l, last.at, last.pair)) == Looks.Added.YES);
+        if (result[0] == Looks.Added.FULL) toast("이름을 더 저장할 수 없어요");
+        else removed.remove(last);
         showPairs();
     }
 
