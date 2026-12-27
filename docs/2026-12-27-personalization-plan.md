@@ -4,7 +4,7 @@
 
 **Goal:** 커스텀 테마와 이름 쌍을 여러 개 저장해 다시 쓰고, 위젯마다 다른 테마를 고를 수 있게 한다.
 
-**Architecture:** 안드로이드에 의존하지 않는 새 클래스 `Looks`가 테마와 이름 쌍 데이터의 모든 변경을 맡는다(`State`와 같은 방식). `Store`는 그것을 메모와 다른 키에 저장하고, `Th`는 테마 참조 하나로 색을 정한다. 화면은 이 세 가지만 부른다.
+**Architecture:** 안드로이드에 의존하지 않는 새 클래스 `Looks`가 테마와 이름 쌍 데이터의 모든 변경을 맡는다(`State`와 같은 방식). `Store`는 그것을 메모와 다른 키에 저장하고, `Th`는 테마 참조 하나로 색을 정한다. 위젯이 따로 정한 설정은 한 묶음이고, 묶음이 없으면 앱 설정을 따른다. 화면은 이 세 가지만 부른다.
 
 **Tech Stack:** Java 17, Android SDK(minSdk 31), org.json, JUnit 4. 새 라이브러리는 넣지 않는다.
 
@@ -36,9 +36,10 @@
 |---|---|
 | `Looks.java` (새로) | 테마와 이름 쌍의 데이터, 옮기기, 내보낼 칸 |
 | `LooksTest.java` (새로) | 위의 테스트 |
-| `Store.java` | `looks` 키로 저장, 위젯별 테마 `theme_<위젯>` |
+| `Store.java` | `looks` 키로 저장, 위젯이 따로 정한 설정 `look_<위젯>` |
 | `Palette.java`, `Th.java` | 테마 하나에서 색 만들기 |
 | `MemoActivity.java`, `ScreenActivity.java`, `MemoWidget.java`, `ActionActivity.java`, `DocPickActivity.java` | 앱 또는 위젯의 테마 적용 |
+| `LookActivity.java` (새로) | *이 위젯 설정* 창: *앱 설정 따르기* 스위치와 *테마* |
 | `ThemeActivity.java` | 테마 목록 |
 | `ThemeEditActivity.java` (새로) | 새 테마와 수정 창. 지금 `ThemeActivity`의 색 고르기를 옮긴다 |
 | `Backup.java`, `MenuActivity.java` | 내보내기와 불러오기 |
@@ -64,7 +65,8 @@
   - `static JSONArray themes(JSONObject l)`
   - `static JSONObject theme(JSONObject l, String ref)`: 저장한 테마, 없으면 `null`
   - `static boolean exists(JSONObject l, String ref)`: 기본 테마이거나 저장한 테마. `null`은 `false`
-  - `static String resolve(JSONObject l, String widgetRef)`: 있으면 `widgetRef`, 아니면 앱 테마, 그것도 없으면 `FIRST`
+  - `static JSONObject look(JSONObject l, JSONObject own) throws JSONException`: 실제로 보일 설정 `{theme: ref}`. `own`은 위젯이 따로 정한 묶음이고, `null`이면 앱 설정이다. 없는 테마는 앱 테마로, 그것도 없으면 `FIRST`로 바꾼다. 인자는 고치지 않는다
+  - `static JSONObject change(JSONObject l, JSONObject own, String key, Object value) throws JSONException`: `look(l, own)`에 값 하나를 바꾼 새 묶음. 나머지는 지금 보이는 값을 이어받는다
   - `static boolean setApp(JSONObject l, String ref) throws JSONException`: 없는 테마면 `false`
   - `static String nextName(JSONObject l)`
   - `static String addTheme(JSONObject l, String name, int[] colors) throws JSONException`: 새 `uid`. 이름이 비었거나 가득 차면 `null`. `colors`는 배경, 글자, 강조 순서
@@ -143,27 +145,36 @@ private static JSONObject state(int theme, String ink) throws Exception {
     assertEquals("내 테마 2", Looks.nextName(l));
 }
 
+private static String theme(JSONObject l, JSONObject own) throws Exception {
+    return Looks.look(l, own).getString("theme");
+}
+
 @Test public void aWidgetFollowsTheAppUntilItHasItsOwnTheme() throws Exception {
     JSONObject l = Looks.empty();
     String id = Looks.addTheme(l, "밤바다", SEA);
     assertTrue(Looks.setApp(l, "3"));
-    assertEquals("3", Looks.resolve(l, null));
-    assertEquals("1", Looks.resolve(l, "1"));
-    assertEquals(id, Looks.resolve(l, id));
+    assertEquals("3", theme(l, null));
+    JSONObject own = Looks.change(l, null, "theme", id);
+    assertEquals(id, theme(l, own));
+    Looks.setApp(l, "1");
+    assertEquals("its own theme stays", id, theme(l, own));
+    assertEquals("1", theme(l, null));
     assertFalse(Looks.setApp(l, "9"));
-    assertEquals("3", Looks.resolve(l, "9"));
+    assertEquals("1", theme(l, new JSONObject().put("theme", "9")));
 }
 
 @Test public void removingAThemeInUseFallsBack() throws Exception {
     JSONObject l = Looks.empty();
     String id = Looks.addTheme(l, "밤바다", SEA);
+    JSONObject own = Looks.change(l, null, "theme", id);
     Looks.setApp(l, "3");
     Looks.removeTheme(l, id);
-    assertEquals("the widget follows the app", "3", Looks.resolve(l, id));
+    assertEquals("the widget shows the theme of the app", "3", theme(l, own));
     String both = Looks.addTheme(l, "노을", RED);
+    own = Looks.change(l, null, "theme", both);
     Looks.setApp(l, both);
     Looks.removeTheme(l, both);
-    assertEquals("used by the app too", Looks.FIRST, Looks.resolve(l, both));
+    assertEquals("used by the app too", Looks.FIRST, theme(l, own));
 }
 
 @Test public void brokenDataIsNotRead() throws Exception {
@@ -359,22 +370,23 @@ private static String pairs(JSONObject l) {
 
 저장 위치를 바꾸는 것과 테마 창은 나누면 중간에 테마를 바꿀 수 없는 앱이 되므로 한 작업이다.
 
-**Files:** Modify `Store.java`, `Th.java`, `Palette.java`, `MemoActivity.java`, `ScreenActivity.java`, `MemoWidget.java`, `ActionActivity.java`, `DocPickActivity.java`, `ThemeActivity.java`, `MenuActivity.java`, `AndroidManifest.xml`, `DESIGN.md`. Create `ThemeEditActivity.java`.
+**Files:** Modify `Store.java`, `Th.java`, `Palette.java`, `MemoActivity.java`, `ScreenActivity.java`, `MemoWidget.java`, `ActionActivity.java`, `DocPickActivity.java`, `ThemeActivity.java`, `MenuActivity.java`, `AndroidManifest.xml`, `strings.xml`, `DESIGN.md`. Create `LookActivity.java`, `ThemeEditActivity.java`.
 
 **Interfaces:**
 - Consumes: 작업 1~3의 `Looks`, `Backup`
 - Produces:
   - `static synchronized JSONObject Store.looks(Context ctx)`
   - `static synchronized boolean Store.editLooks(Context ctx, Change change)`: `edit`와 같지만 `looks` 키에 쓰고 `SyncWorker`를 부르지 않는다
-  - `static String Store.widgetTheme(Context ctx, int widgetId)`: 없으면 `null`
-  - `static void Store.setWidgetTheme(Context ctx, int widgetId, String ref)`: `null`이면 지운다
+  - `static JSONObject Store.widgetLook(Context ctx, int widgetId)`: 따로 정한 묶음. 따르는 중이거나 읽을 수 없으면 `null`
+  - `static void Store.setWidgetLook(Context ctx, int widgetId, JSONObject own)`: `null`이면 지운다(스위치 켬)
+  - `static JSONObject Store.look(Context ctx, int widgetId) throws JSONException`: `Looks.look`의 결과. `widgetId`가 0이면 앱 설정
   - `Th(JSONObject looks, String ref)`, `static Th Th.of(Context ctx, int widgetId)`: `widgetId`가 0이면 앱 테마
   - `int MemoActivity.widgetId`: `EXTRA_WIDGET`에서 읽는다. 앱에서 연 창은 0
 
-- [ ] **Step 1: `Store`를 구현한다.** `looks` 키가 없으면 `Looks.from(load(ctx))`를 저장한다. 있는데 `Looks.read`가 `null`이면 원문을 `looks_broken`에 남기고 `Looks.empty()`를 저장한다. 두 경우 모두 `commit()`한다. `forgetWidget`은 `theme_<위젯>`도 지운다.
+- [ ] **Step 1: `Store`를 구현한다.** `looks` 키가 없으면 `Looks.from(load(ctx))`를 저장한다. 있는데 `Looks.read`가 `null`이면 원문을 `looks_broken`에 남기고 `Looks.empty()`를 저장한다. 두 경우 모두 `commit()`한다. `forgetWidget`은 `look_<위젯>`도 지운다.
 - [ ] **Step 2: 색을 연결한다.**
   - `Th`는 `Looks.theme(looks, ref)`가 있으면 그 색, 없으면 `ref` 번호의 기본 테마다. `name()`은 저장한 테마의 이름이다. 저장한 테마의 색을 읽을 수 없으면 아이보리로 한다.
-  - `MemoActivity.loadColors`는 `Th.of(this, widgetId)`, `MemoWidget.build`는 `Th.of(ctx, widgetId)`를 쓴다. `DocPickActivity`의 `widgetId` 필드는 없앤다.
+  - `MemoActivity.loadColors`는 `Th.of(this, widgetId)`, `MemoWidget.build`는 `Th.of(ctx, widgetId)`를 쓴다. `DocPickActivity`의 `widgetId` 필드는 없앤다. 위젯의 팔레트 버튼은 `LookActivity`를 열고 설명은 `R.string.widget_settings`(*위젯 설정*)다.
   - `ActionActivity`는 받은 `EXTRA_WIDGET`을 `AddActivity`에 넘긴다.
   - `ScreenActivity`의 감시는 `"state"`와 `"looks"` 둘 다에 반응한다.
   - 작업 1에서 `Th`에 둔 임시 식을 없앤다. `Palette.CUSTOM`은 `Looks.from`과 테스트에서만 쓴다.
@@ -382,20 +394,23 @@ private static String pairs(JSONObject l) {
   - `static final String EXTRA_THEME = "theme"`: 수정할 `uid`. 없으면 새 테마다. `EXTRA_WIDGET`도 받는다.
   - 제목은 *새 테마* / *테마 수정*. 이름 칸은 `field("테마 이름", Looks.NAME_MAX)`.
   - 새 테마의 색은 지금 창의 `ground`, `ink`, `accent`, 이름은 `Looks.nextName`.
-  - 저장: 새 테마면 `addTheme`한 뒤 `widgetId`가 0이면 `setApp`, 아니면 `setWidgetTheme`. 그다음 `MemoWidget.updateAll`과 `finish()`.
+  - 저장: 새 테마면 `addTheme`한 뒤 `widgetId`가 0이면 `setApp`, 아니면 `setWidgetLook(…, Looks.change(looks, own, "theme", uid))`. 그다음 `MemoWidget.updateAll`과 `finish()`.
   - 삭제: 수정일 때만 버튼 줄 왼쪽에 `button("삭제", error)`. 설계 문서의 알림창으로 확인하고 삭제 버튼에 `error` 색을 쓴다. 앱에서 쓰던 테마면 *앱은 아이보리로 바뀌어요*를 더한다. `danger()`는 `ScreenActivity`에 있으므로 `MemoActivity`로 옮겨 함께 쓴다.
   - 매니페스트에는 `ThemeActivity`와 같은 속성으로 넣는다.
 - [ ] **Step 4: `ThemeActivity`를 목록으로 바꾼다.** 설계 문서의 "테마 창"과 "어디서 열었는지에 따라"를 그대로 따른다.
   - 줄의 색은 `new Th(looks, ref).color(this, 역할)`로 얻는다: 배경 `GROUND`, 이름 `INK` 17sp, 동그라미 `ACCENT` 24dp, ✓ `ON_ACCENT`(`ic_check`). 줄은 `minHeight` 52dp, 모서리 12dp, 테두리 1dp는 창의 `track`, 줄 사이 6dp.
   - 연필은 48dp이고, 검정과 흰색 중 줄의 배경과 `Palette.contrast`가 큰 쪽이다.
-  - *앱 테마 따르기*는 `widgetTheme`이 `null`이거나 없는 테마일 때 고른 것으로 보인다.
-  - 줄을 누르면 저장하고 `MemoWidget.updateAll` 뒤 `loadColors()`로 창을 다시 그린다. 스크롤 위치는 유지한다. `onResume`에서도 다시 그려 수정 창에서 돌아온 결과를 보인다.
+  - 고른 것은 `Store.look(this, widgetId)`의 `theme`이다. 줄을 누르면 Step 3의 저장과 같은 방법으로 적용하고 `MemoWidget.updateAll` 뒤 `loadColors()`로 창을 다시 그린다. 스크롤 위치는 유지한다. `onResume`에서도 다시 그려 수정 창에서 돌아온 결과를 보인다.
   - 고른 줄은 `setSelected(true)`이고, 줄의 `contentDescription`은 *밤바다, 선택됨* / *밤바다*, 연필은 *밤바다 수정*.
   - 테마가 30개면 *새 테마 만들기*를 눌렀을 때 토스트 *테마를 더 만들 수 없어요*.
-- [ ] **Step 5: 내보내기와 불러오기를 연결한다.** `writeFile`은 `Store.looks(this)`를 넘긴다. `take`는 메모를 저장한 뒤 `Store.editLooks`로 `Looks.take(l, file.optJSONObject("looks"))`를 부른다. 빠진 것이 있으면 *불러왔어요* 대신 *일부 테마나 이름은 가득 차서 가져오지 못했어요*를 보인다. `askHow`의 *바꾸기* 설명 끝에 *저장한 테마와 이름은 그대로 남아요.*를 더하고, 설정의 설명을 *모든 문서와 저장한 테마를 파일로 저장*으로 바꾼다.
-- [ ] **Step 6: `DESIGN.md`에 예외를 적는다.** "HIG와 일부러 다르게 하는 것"에 *테마 목록의 색: 줄마다 그 테마의 색을 보여준다. 고르기 전에 적용한 모습을 보기 위해서다.*
-- [ ] **Step 7: 확인.** `./gradlew testDebugUnitTest assembleDebug lintDebug` → `BUILD SUCCESSFUL`, 새 lint 오류 없음
-- [ ] **Step 8: 커밋.** `Let each widget have its own theme, and list the saved ones`
+- [ ] **Step 5: `LookActivity`를 만든다.** 위젯의 팔레트 버튼이 여는 *이 위젯 설정* 창이다. 매니페스트 속성은 `ThemeActivity`와 같다.
+  - *앱 설정 따르기* 스위치는 `widgetLook`이 `null`일 때 켜져 있다. 켜면 `setWidgetLook(…, null)`, 끄면 `Looks.look(looks, null)`을 묶음으로 저장해 모습이 그대로다. 두 경우 모두 `updateAll` 뒤 다시 그린다.
+  - *테마* 줄은 오른쪽에 `Th.name()`과 `›`를 보이고 `ThemeActivity`를 `EXTRA_WIDGET`과 함께 연다. 돌아오면 `onResume`에서 다시 그린다.
+  - `MenuActivity`의 `toggle`과 `pill`은 `MemoActivity`로 옮겨 함께 쓴다. 버튼은 *닫기* 하나다.
+- [ ] **Step 6: 내보내기와 불러오기를 연결한다.** `writeFile`은 `Store.looks(this)`를 넘긴다. `take`는 메모를 저장한 뒤 `Store.editLooks`로 `Looks.take(l, file.optJSONObject("looks"))`를 부른다. 빠진 것이 있으면 *불러왔어요* 대신 *일부 테마나 이름은 가득 차서 가져오지 못했어요*를 보인다. `askHow`의 *바꾸기* 설명 끝에 *저장한 테마와 이름은 그대로 남아요.*를 더하고, 설정의 설명을 *모든 문서와 저장한 테마를 파일로 저장*으로 바꾼다.
+- [ ] **Step 7: `DESIGN.md`에 예외를 적는다.** "HIG와 일부러 다르게 하는 것"에 *테마 목록의 색: 줄마다 그 테마의 색을 보여준다. 고르기 전에 적용한 모습을 보기 위해서다.*
+- [ ] **Step 8: 확인.** `./gradlew testDebugUnitTest assembleDebug lintDebug` → `BUILD SUCCESSFUL`, 새 lint 오류 없음
+- [ ] **Step 9: 커밋.** `Let each widget have its own theme, and list the saved ones`
 
 ### Task 5: 입력창의 이름 쌍
 
@@ -422,7 +437,7 @@ private static String pairs(JSONObject l) {
 
 - [ ] **Step 1: 에뮬레이터에서 업데이트를 확인한다.** 지금 `main`의 앱을 설치해 메모 두 개와 커스텀 테마를 만들고, 새 앱을 덮어 설치한다. 메모와 색이 그대로이고 목록에 *내 테마 1*이 ✓로 보여야 한다.
 - [ ] **Step 2: 기능을 확인한다.**
-  - 위젯 두 개에 다른 테마를 고르면 각각만 바뀐다. 앱 테마를 바꾸면 *앱 테마 따르기* 위젯만 따라 바뀐다.
+  - 위젯 두 개에 다른 테마를 고르면 각각만 바뀐다. 앱 테마를 바꾸면 *앱 설정 따르기*가 켜진 위젯만 따라 바뀐다. 스위치를 끄면 모습이 그대로이고, 다시 켜면 앱 테마로 돌아온다.
   - 두 위젯이 쓰는 테마를 고치면 둘 다 바뀌고, 지우면 둘 다 앱 테마가 된다.
   - 위젯에서 연 입력창(＋, 편집 모드의 글자), 문서 선택, 테마 창이 그 위젯의 색이다.
   - 배경과 글자가 같은 색인 테마를 저장한 뒤 연필로 다시 고칠 수 있다.
