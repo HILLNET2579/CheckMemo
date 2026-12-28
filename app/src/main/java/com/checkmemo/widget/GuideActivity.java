@@ -2,10 +2,12 @@ package com.checkmemo.widget;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -21,6 +23,8 @@ public class GuideActivity extends ScreenActivity {
     private static final int PAGES = 3;
 
     private int page;
+    /** When the page was turned last. */
+    private long turned;
     private GestureDetector swipe;
 
     @Override
@@ -32,7 +36,10 @@ public class GuideActivity extends ScreenActivity {
             public boolean onFling(MotionEvent from, MotionEvent to, float vx, float vy) {
                 if (from == null) return false;
                 float x = to.getX() - from.getX(), y = to.getY() - from.getY();
-                return Math.abs(x) > dp(48) && Math.abs(x) > Math.abs(y) && turn(x < 0 ? 1 : -1);
+                if (Math.abs(x) <= dp(48) || Math.abs(x) <= Math.abs(y)) return false;
+                turn(x < 0 ? 1 : -1);
+                // Also when there is no page to go to
+                return true;
             }
         });
     }
@@ -50,6 +57,7 @@ public class GuideActivity extends ScreenActivity {
         return super.dispatchTouchEvent(e);
     }
 
+    // shortcut: only called while targetSdk is below 36, then an OnBackInvokedCallback has to take its place
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
@@ -60,6 +68,7 @@ public class GuideActivity extends ScreenActivity {
     private boolean turn(int by) {
         if (page + by < 0 || page + by >= PAGES) return false;
         page += by;
+        turned = SystemClock.uptimeMillis();
         toTop();
         show();
         content.setTranslationX(dp(24) * by);
@@ -113,7 +122,8 @@ public class GuideActivity extends ScreenActivity {
         row.addView(text("", 16, ink, false), weight());
         TextView next = button(!last ? "다음" : again ? "완료" : "그냥 시작", ink);
         next.setOnClickListener(v -> {
-            if (!turn(1)) leave();
+            // The second tap of a double tap on the page before must not close the last one unseen
+            if (!turn(1) && SystemClock.uptimeMillis() - turned > ViewConfiguration.getDoubleTapTimeout()) leave();
         });
         row.addView(next, wrap());
         bottom.addView(row, match());
