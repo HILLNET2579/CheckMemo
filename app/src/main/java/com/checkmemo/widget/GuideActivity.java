@@ -16,6 +16,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.time.LocalDate;
@@ -171,12 +172,12 @@ public class GuideActivity extends ScreenActivity {
         });
         row.addView(next, wrap());
         bottom.addView(row, match());
-        setScreen(bar(null, text("", 16, ink, false), skip), content, bottom);
+        setScreen(bar(null, title("가이드"), skip), content, bottom);
     }
 
     private void first() {
         example(widget(false));
-        content.addView(text("눌러 보세요", 14, soft, true), margins(18, 8, 0, 0));
+        content.addView(text("항목을 눌러 보세요", 14, soft, true), margins(18, 8, 0, 0));
         heading("홈 화면에서 바로 체크하세요");
         content.addView(text("앱을 열지 않아도 위젯에서 항목을 누르면 체크돼요.", 16, soft, false), margins(0, 8, 0, 0));
     }
@@ -284,8 +285,8 @@ public class GuideActivity extends ScreenActivity {
         refresh();
     }
 
-    /** The widget, to try. numbers: with one under each part that the page explains. */
-    private View widget(boolean numbers) {
+    /** The widget, to try. all: every part works and has its number; otherwise only the items can be ticked. */
+    private View widget(boolean all) {
         LinearLayout w = column();
         w.setBackground(round(ground, dp(20), dp(1), track));
         w.setPadding(dp(18), dp(14), dp(14), dp(14));
@@ -294,17 +295,21 @@ public class GuideActivity extends ScreenActivity {
         title.setGravity(Gravity.CENTER_VERTICAL);
         title.setMinHeight(dp(40));
         title.setContentDescription(demo.name() + ", " + getString(R.string.pick_doc));
-        title.setOnClickListener(v -> tap(1, demo::next));
-        top.addView(numbered(title, numbers ? 1 : 0, Gravity.START), weight());
+        top.addView(numbered(title, all ? 1 : 0, Gravity.START), weight());
         View add = disc(R.drawable.ic_add, R.string.add, accent, onAccent);
-        add.setOnClickListener(v -> tap(2, demo::add));
-        top.addView(numbered(add, numbers ? 2 : 0, Gravity.CENTER_HORIZONTAL), wrap());
+        top.addView(numbered(add, all ? 2 : 0, Gravity.CENTER_HORIZONTAL), wrap());
         LinearLayout.LayoutParams p = wrap();
         p.setMarginStart(dp(8));
         View edit = disc(editing ? R.drawable.ic_check : R.drawable.ic_edit, editing ? R.string.done : R.string.edit, editing ? accent : track, editing ? onAccent : ink);
-        edit.setOnClickListener(v -> tap(3, () -> editing = !editing));
-        top.addView(numbered(edit, numbers ? 3 : 0, Gravity.CENTER_HORIZONTAL), p);
+        top.addView(numbered(edit, all ? 3 : 0, Gravity.CENTER_HORIZONTAL), p);
         w.addView(top, match());
+        if (all) {
+            title.setOnClickListener(v -> tap(1, demo::next));
+            add.setOnClickListener(v -> tap(2, demo::add));
+            edit.setOnClickListener(v -> tap(3, () -> editing = !editing));
+        } else {
+            top.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        }
         for (int i = 0; i < demo.items().length(); i++) w.addView(item(demo.items().optJSONObject(i)), i == 0 ? margins(0, 4, 0, 0) : match());
         return w;
     }
@@ -346,7 +351,7 @@ public class GuideActivity extends ScreenActivity {
     }
 
     private void edited() {
-        toast("여기서 내용을 고칠 수 있어요");
+        toast("문서에서는 '항목 수정' 창이 열려요");
     }
 
     private void apply(String op, JSONObject it) {
@@ -377,23 +382,17 @@ public class GuideActivity extends ScreenActivity {
         return v;
     }
 
-    /** An item: a tap ticks it. In the widget in edit mode it has a trash button instead of its box. */
+    /** An item: a tap ticks it. In the widget in edit mode it has a trash button instead of its box, and buttons to move it. */
     private View item(JSONObject it) {
         String s = it.optString("text");
         boolean on = it.optBoolean("check");
         LinearLayout l = new LinearLayout(this);
         l.setGravity(Gravity.CENTER_VERTICAL);
         l.setMinimumHeight(dp(44));
-        ImageView b = new ImageView(this);
         if (editing) {
-            b.setImageResource(R.drawable.ic_trash);
-            b.setColorFilter(ink);
-            b.setPadding(dp(7), dp(7), dp(7), dp(7));
-            b.setBackground(round(track, dp(10), 0, 0));
-            b.setContentDescription("삭제, " + s);
-            b.setOnClickListener(v -> apply("remove", it));
-            l.addView(press(b, 10), new LinearLayout.LayoutParams(dp(32), dp(32)));
+            l.addView(control(R.drawable.ic_trash, "삭제, " + s, "remove", it, true));
         } else {
+            ImageView b = new ImageView(this);
             b.setPadding(dp(3), dp(3), dp(3), dp(3));
             b.setBackground(on ? round(accent, dp(5), 0, 0) : round(0, dp(5), dp(2), soft));
             if (on) {
@@ -408,6 +407,28 @@ public class GuideActivity extends ScreenActivity {
         LinearLayout.LayoutParams p = weight();
         p.setMarginStart(dp(10));
         l.addView(text(s, page == PAGES - 1 ? 16 : 15, ink, false), p);
+        if (editing) {
+            JSONArray items = demo.items();
+            l.addView(control(R.drawable.ic_up, "위로, " + s, "up", it, it != items.opt(0)));
+            View down = control(R.drawable.ic_down, "아래로, " + s, "down", it, it != items.opt(items.length() - 1));
+            ((LinearLayout.LayoutParams) down.getLayoutParams()).setMarginStart(dp(6));
+            l.addView(down);
+        }
         return l;
+    }
+
+    /** A button of an item of the widget in edit mode. */
+    private View control(int icon, String description, String op, JSONObject it, boolean can) {
+        ImageView v = press(new ImageView(this), 10);
+        v.setImageResource(icon);
+        v.setColorFilter(ink);
+        v.setImageAlpha(can ? 255 : 70);
+        v.setEnabled(can);
+        v.setPadding(dp(7), dp(7), dp(7), dp(7));
+        v.setBackground(round(track, dp(10), 0, 0));
+        v.setContentDescription(description);
+        v.setOnClickListener(x -> apply(op, it));
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(32), dp(32)));
+        return v;
     }
 }
