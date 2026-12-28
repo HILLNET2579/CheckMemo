@@ -224,7 +224,7 @@ public class ThemeEditActivity extends MemoActivity {
         if (saved == null) return;
         boolean inApp = uid.equals(l.optString("app"));
         danger(new AlertDialog.Builder(this).setTitle("'" + saved.optString("name") + "' 테마를 삭제할까요?")
-                .setMessage("이 테마를 쓰던 위젯은 앱 테마로 바뀌며, 되돌릴 수 없어요." + (inApp ? " 앱은 아이보리로 바뀌어요." : ""))
+                .setMessage("이 테마를 쓰던 위젯은 앱 테마로 바뀌며, 되돌릴 수 없어요." + (inApp ? " 앱은 " + Th.NAMES[Integer.parseInt(Looks.FIRST)] + "로 바뀌어요." : ""))
                 .setNegativeButton("취소", null)
                 .setPositiveButton("삭제", (x, w) -> {
                     Store.editLooks(this, now -> Looks.removeTheme(now, uid));

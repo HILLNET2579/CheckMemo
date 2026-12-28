@@ -59,6 +59,8 @@ final class State {
     private static JSONObject fresh(long now) throws JSONException {
         JSONObject s = migrate(new JSONObject(), now);
         docs(s).getJSONObject(0).put("mod", 0);
+        // Only a new install: without this, a state from before the looks stands for ivory, 0
+        s.put("theme", Integer.parseInt(Looks.FIRST));
         return s;
     }
 

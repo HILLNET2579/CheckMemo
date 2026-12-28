@@ -24,7 +24,7 @@ final class Looks {
     static final int MAX_WORDS = 20;
     static final int WORD_MAX = 6;
     static final String BASE_ON = "있음", BASE_OFF = "없음";
-    static final String FIRST = "0";
+    static final String FIRST = "1";
     private static final String NEW_NAME = "내 테마 ";
     private static final String[] COLORS = {"ground", "ink", "accent"};
 

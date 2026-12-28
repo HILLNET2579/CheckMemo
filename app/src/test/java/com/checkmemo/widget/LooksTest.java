@@ -20,6 +20,14 @@ public class LooksTest {
     }
 
     @Test
+    public void aNewInstallIsWhiteAndAnOldOneKeepsItsIvory() throws Exception {
+        assertEquals("1", Looks.from(State.open(null, 1).state).getString("app"));
+        assertEquals("after the settings were damaged", "1", Looks.empty().getString("app"));
+        assertEquals("0", Looks.from(State.open("{\"items\":[],\"next\":1}", 1).state).getString("app"));
+        assertEquals("0", Looks.from(State.open(null, 1).state.put("theme", 0)).getString("app"));
+    }
+
+    @Test
     public void aPresetMovesOver() throws Exception {
         JSONObject l = Looks.from(state(2, null));
         assertEquals("2", l.getString("app"));

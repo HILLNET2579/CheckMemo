@@ -204,7 +204,7 @@ public class MergeTest {
         a.put("theme", 3);
         op(b, "remove", "x", 30);
         sync();
-        assertEquals(0, b.optInt("theme"));
+        assertEquals(Integer.parseInt(Looks.FIRST), b.optInt("theme"));
         assertEquals(3, a.optInt("theme"));
         op(b, "undo", null, 40);
         assertEquals("xy", texts(b));

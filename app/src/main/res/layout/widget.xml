@@ -3,7 +3,7 @@
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_root_t0"
+    android:background="@drawable/bg_root_t1"
     android:clipToOutline="true"
     android:orientation="vertical"
     android:paddingStart="18dp"
@@ -25,7 +25,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/title"
-            android:textColor="@color/t0_ink"
+            android:textColor="@color/t1_ink"
             android:textSize="17sp"
             android:textStyle="bold" />
 
@@ -33,22 +33,22 @@
             android:id="@+id/btn_add"
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:background="@drawable/disc_acc_t0"
+            android:background="@drawable/disc_acc_t1"
             android:contentDescription="@string/add"
             android:padding="9dp"
             android:src="@drawable/ic_add"
-            android:tint="@color/t0_on_accent" />
+            android:tint="@color/t1_on_accent" />
 
         <ImageView
             android:id="@+id/btn_theme"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:layout_marginStart="8dp"
-            android:background="@drawable/disc_trk_t0"
+            android:background="@drawable/disc_trk_t1"
             android:contentDescription="@string/widget_settings"
             android:padding="9dp"
             android:src="@drawable/ic_palette"
-            android:tint="@color/t0_ink"
+            android:tint="@color/t1_ink"
             android:visibility="gone" />
 
         <ImageView
@@ -56,11 +56,11 @@
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:layout_marginStart="8dp"
-            android:background="@drawable/disc_trk_t0"
+            android:background="@drawable/disc_trk_t1"
             android:contentDescription="@string/edit"
             android:padding="10dp"
             android:src="@drawable/ic_edit"
-            android:tint="@color/t0_ink" />
+            android:tint="@color/t1_ink" />
     </LinearLayout>
 
     <FrameLayout
@@ -85,7 +85,7 @@
             android:layout_height="match_parent"
             android:gravity="center"
             android:text="@string/empty"
-            android:textColor="@color/t0_soft"
+            android:textColor="@color/t1_soft"
             android:textSize="15sp" />
     </FrameLayout>
 </LinearLayout>
