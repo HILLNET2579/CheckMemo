@@ -155,14 +155,14 @@ public class MenuActivity extends ScreenActivity {
         still = false;
     }
 
-    /** The switches that turn off motion. The one of the widgets follows the first, and then cannot be changed. */
+    /** The switches for motion. When the first is off, that of the widgets is off too, and cannot be changed. */
     private View[] motion() {
         Switch[] s = new Switch[2];
-        s[1] = flip("위젯 애니메이션 끄기", false, to -> {
-            if (s[1].isEnabled()) keep("noWidgetMotion", to);
+        s[1] = flip("위젯 애니메이션", true, to -> {
+            if (s[1].isEnabled()) keep("noWidgetMotion", !to);
         });
-        s[0] = flip("애니메이션 끄기", noMotion(), to -> {
-            keep("noMotion", to);
+        s[0] = flip("애니메이션", !noMotion(), to -> {
+            keep("noMotion", !to);
             follow(s[1]);
         });
         follow(s[1]);
@@ -172,7 +172,7 @@ public class MenuActivity extends ScreenActivity {
     private void follow(Switch widgets) {
         // Disabled first, so that this is not taken for a choice of the user
         widgets.setEnabled(false);
-        widgets.setChecked(Looks.noWidgetMotion(Store.looks(this)));
+        widgets.setChecked(!Looks.noWidgetMotion(Store.looks(this)));
         widgets.setEnabled(!noMotion());
         widgets.setAlpha(noMotion() ? 0.4f : 1);
     }

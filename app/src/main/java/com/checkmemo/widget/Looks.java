@@ -166,7 +166,7 @@ final class Looks {
         return l.optBoolean("noMotion");
     }
 
-    /** Whether widgets stand still: by their own switch, or with everything else. */
+    /** Whether widgets do not even show a touch: by their own switch, or with everything else. */
     static boolean noWidgetMotion(JSONObject l) {
         return noMotion(l) || l.optBoolean("noWidgetMotion");
     }
