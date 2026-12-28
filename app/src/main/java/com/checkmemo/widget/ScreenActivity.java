@@ -62,6 +62,11 @@ abstract class ScreenActivity extends MemoActivity {
     /** Builds the screen and hands it to setScreen(). */
     abstract void show();
 
+    /** The next setScreen() begins at the top, not where the last one was scrolled to. */
+    void toTop() {
+        scroll = null;
+    }
+
     void setScreen(View bar, View list, View bottom) {
         int y = scroll == null ? 0 : scroll.getScrollY();
         LinearLayout in = column();

@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -15,6 +16,12 @@ import org.json.JSONObject;
 
 /** The app's first screen: the documents. Everything else is in the settings, and the widget button is at the bottom. */
 public class MainActivity extends ScreenActivity {
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        if (state == null && !Store.guideSeen(this) && State.untouched(Store.load(this))) startActivity(new Intent(this, GuideActivity.class));
+    }
 
     @Override
     protected void onStart() {
