@@ -164,6 +164,8 @@ public class MenuActivity extends ScreenActivity {
         s[0] = flip("애니메이션", !noMotion(), to -> {
             keep("noMotion", !to);
             follow(s[1]);
+            // What shows a touch changes on the whole screen, once the switch has moved
+            s[0].postDelayed(this::redraw, ms(300));
         });
         follow(s[1]);
         return s;
@@ -259,6 +261,9 @@ public class MenuActivity extends ScreenActivity {
         SeekBar bar = new SeekBar(this);
         bar.setMax((HOLD_MAX - HOLD_MIN) / HOLD_STEP);
         bar.setProgressTintList(ColorStateList.valueOf(accent));
+        still(bar);
+        // The thumb of the system grows at a touch
+        if (noMotion()) bar.setThumb(pill(accent, accent, 16, 16));
         bar.setThumbTintList(ColorStateList.valueOf(accent));
         bar.setContentDescription("꾹 누르는 시간");
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {

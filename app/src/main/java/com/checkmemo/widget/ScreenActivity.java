@@ -7,7 +7,6 @@ import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -140,7 +139,7 @@ abstract class ScreenActivity extends MemoActivity {
             t.setMinWidth(dp(200));
             t.setMinHeight(dp(50));
             t.setPadding(dp(24), 0, dp(24), 0);
-            t.setBackground(new RippleDrawable(ColorStateList.valueOf(track), null, new ColorDrawable(0xFFFFFFFF)));
+            t.setBackground(ripple(ColorStateList.valueOf(track), new ColorDrawable(0xFFFFFFFF)));
             t.setOnClickListener(v -> {
                 w.dismiss();
                 action.run();
@@ -214,7 +213,7 @@ abstract class ScreenActivity extends MemoActivity {
         b.setBackground(round(accent, dp(26), 0, 0));
         b.setOnClickListener(tap);
         // The words of the button are the opposite of the ink, and so is the touch
-        b.setForeground(new RippleDrawable(touch(true), null, round(0xFFFFFFFF, dp(26), 0, 0)));
+        b.setForeground(ripple(touch(true), round(0xFFFFFFFF, dp(26), 0, 0)));
         return b;
     }
 }

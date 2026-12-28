@@ -3,7 +3,6 @@ package com.checkmemo.widget;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.Dialog;
 import android.content.res.ColorStateList;
 import android.graphics.Rect;
 import android.graphics.Typeface;
@@ -96,8 +95,9 @@ abstract class MemoActivity extends Activity {
         if (noMotion()) w.setWindowAnimations(0);
     }
 
-    /** Gives a window of the system the font of the app. */
-    void dress(Dialog d) {
+    /** Gives a window of the system the font of the app, and its motion. */
+    void dress(AlertDialog d) {
+        for (int b : new int[]{AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL}) still(d.getButton(b));
         font(d.getWindow().getDecorView());
         quiet(d.getWindow());
     }
@@ -223,13 +223,26 @@ abstract class MemoActivity extends Activity {
         return g;
     }
 
+    /** What shows a touch, within a shape. Without motion it is there, but cannot be seen. */
+    RippleDrawable ripple(ColorStateList color, Drawable shape) {
+        return new RippleDrawable(noMotion() ? ColorStateList.valueOf(0) : color, null, shape);
+    }
+
+    /** Takes away what a view of the system shows at a touch, when there is no motion. */
+    void still(View v) {
+        if (v == null || !noMotion()) return;
+        int l = v.getPaddingLeft(), t = v.getPaddingTop(), r = v.getPaddingRight(), b = v.getPaddingBottom();
+        v.setBackground(null);
+        v.setPadding(l, t, r, b);
+    }
+
     /** Shows a touch on a view, within its rounded corners. */
     <V extends View> V press(V v, float radius) {
         return press(v, radius, ink);
     }
 
     <V extends View> V press(V v, float radius, int color) {
-        v.setForeground(new RippleDrawable(ColorStateList.valueOf(withAlpha(color, 0.14f)), null, round(0xFFFFFFFF, dp(radius), 0, 0)));
+        v.setForeground(ripple(ColorStateList.valueOf(withAlpha(color, 0.14f)), round(0xFFFFFFFF, dp(radius), 0, 0)));
         return v;
     }
 
@@ -289,7 +302,7 @@ abstract class MemoActivity extends Activity {
         }
         v.setSelected(on);
         // The ink cannot be seen on the accent
-        if (v.getForeground() instanceof RippleDrawable) ((RippleDrawable) v.getForeground()).setColor(touch(on));
+        if (v.getForeground() instanceof RippleDrawable) ((RippleDrawable) v.getForeground()).setColor(noMotion() ? ColorStateList.valueOf(0) : touch(on));
     }
 
     /** The color of a touch, on the accent or on the ground. */
@@ -354,7 +367,7 @@ abstract class MemoActivity extends Activity {
                 press(s, radius);
             } else {
                 Drawable shape = new InsetDrawable(round(0xFFFFFFFF, t.height() / 2, 0, 0), t.left, t.top, s.getWidth() - t.right, s.getHeight() - t.bottom);
-                s.setForeground(new RippleDrawable(ColorStateList.valueOf(withAlpha(s.isChecked() ? onAccent : ground, 0.4f)), null, shape));
+                s.setForeground(ripple(ColorStateList.valueOf(withAlpha(s.isChecked() ? onAccent : ground, 0.4f)), shape));
             }
             return false;
         });
@@ -371,7 +384,7 @@ abstract class MemoActivity extends Activity {
     }
 
     /** A rounded shape with one color for on and one for off. */
-    private Drawable pill(int on, int off, int width, int height) {
+    Drawable pill(int on, int off, int width, int height) {
         GradientDrawable d = round(on, dp(height / 2f), 0, 0);
         d.setColor(new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{on, off}));
         d.setSize(dp(width), dp(height));

@@ -292,6 +292,7 @@ public class AddActivity extends MemoActivity {
         press(auto, 8);
         auto.setButtonTintList(ColorStateList.valueOf(accent));
         auto.setOnClickListener(x -> {
+            if (noMotion()) auto.jumpDrawablesToCurrentState();
             autoDelete = auto.isChecked();
             keepPast();
             refresh();
