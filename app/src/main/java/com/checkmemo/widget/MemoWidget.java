@@ -196,6 +196,7 @@ public class MemoWidget extends AppWidgetProvider {
                 .setViewTypeCount(6);
         JSONObject look = Store.look(ctx, widgetId);
         int size = look.optInt("size");
+        boolean peeking = false;
         if (edit) {
             // always all of them, in the order that is saved
             rows.addItem(UNDO_ROW_ID, undoRow(ctx, doc, t));
@@ -206,17 +207,17 @@ public class MemoWidget extends AppWidgetProvider {
         } else {
             int checked = look.optInt("checked"), count = Looks.checkedCount(items);
             int day = Looks.day(Store.looks(ctx));
-            boolean open = Store.widgetOpen(ctx, widgetId), peeking = false;
+            boolean open = Store.widgetOpen(ctx, widgetId);
             for (JSONObject it : Looks.arrange(items, checked, open)) {
                 int peek = State.isCheck(it) ? Peek.NONE : PEEK.of(widgetId, it.optLong("id"));
                 peeking |= peek != Peek.NONE;
                 rows.addItem(it.optLong("id"), State.isCheck(it) || DDay.due(it) == null ? row(ctx, it, t, size, look.optBoolean("strike"), day) : peekRow(ctx, it, t, size, day, peek));
             }
-            // To be as high as its rows, the list measures them on copies. The motion would begin on a copy, which then takes the
-            // place of the row at once. So for these seconds it fills its room, where a tap on the space below the rows does nothing
-            v.setViewLayoutHeight(R.id.list, peeking ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT, TypedValue.COMPLEX_UNIT_PX);
             if (checked == Looks.HIDE && count > 0) rows.addItem(FOLD_ROW_ID, foldRow(ctx, count, open, t, size));
         }
+        // To be as high as its rows, the list measures them on copies. The motion would begin on a copy, which then takes the
+        // place of the row at once. So for these seconds it fills its room, where a tap on the space below the rows does nothing
+        v.setViewLayoutHeight(R.id.list, peeking ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT, TypedValue.COMPLEX_UNIT_PX);
         v.setRemoteAdapter(R.id.list, rows.build());
         v.setEmptyView(R.id.list, R.id.empty);
 
