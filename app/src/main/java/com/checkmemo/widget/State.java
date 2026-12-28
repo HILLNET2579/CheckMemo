@@ -140,6 +140,12 @@ final class State {
         return d.optBoolean("blank") && d.optLong("mod") == 0 && items(d).length() == 0;
     }
 
+    /** Whether nothing was done yet since the app was installed: there is only the document that every install starts with. */
+    static boolean untouched(JSONObject s) {
+        JSONObject d = docs(s).optJSONObject(0);
+        return docs(s).length() == 1 && d.optLong("mod") == 0 && !d.optBoolean("blank") && items(d).length() == 0;
+    }
+
     /** The documents to list. There may be none, while docs() always has one, so that a widget has a place to add to. */
     static JSONArray shownDocs(JSONObject s) {
         JSONArray shown = new JSONArray();

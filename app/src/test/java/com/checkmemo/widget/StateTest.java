@@ -240,6 +240,29 @@ public class StateTest {
     }
 
     @Test
+    public void onlyAStateThatWasNeverUsedIsUntouched() throws Exception {
+        assertTrue(State.untouched(empty()));
+
+        JSONObject used = empty();
+        add(used, "우유", 2);
+        assertFalse(State.untouched(used));
+        assertTrue(State.apply(used, first(used), "remove", State.items(State.doc(used, first(used))).getJSONObject(0).getLong("id"), 3));
+        assertFalse("its memo can still come back", State.untouched(used));
+
+        JSONObject renamed = empty();
+        assertTrue(State.renameDoc(renamed, first(renamed), "장보기", 2));
+        assertFalse(State.untouched(renamed));
+
+        JSONObject two = empty();
+        State.addDoc(two, "여행", 2);
+        assertFalse(State.untouched(two));
+
+        JSONObject emptied = empty();
+        assertTrue(State.deleteDoc(emptied, first(emptied), 2));
+        assertFalse(State.untouched(emptied));
+    }
+
+    @Test
     public void deletedDocumentFallsBackToTheFirst() throws Exception {
         JSONObject s = v1();
         long d = State.addDoc(s, "x", 5);

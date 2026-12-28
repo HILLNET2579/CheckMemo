@@ -101,4 +101,25 @@ public class TemplatesTest {
         assertEquals(-1, Templates.make(s, "장보기", Templates.all(l).get(0), LocalDate.of(2026, 12, 30), 10));
         assertEquals(before, s.toString());
     }
+
+    @Test
+    public void theExamplesTakeThePlaceOfTheUntouchedDocument() throws Exception {
+        JSONObject fresh = State.open(null, 1).state;
+        long id = Templates.start(fresh, LocalDate.of(2026, 12, 28), 10);
+        assertEquals(1, State.docs(fresh).length());
+        // A widget without a document of its own shows the first one
+        assertEquals(id, State.docOrFirst(fresh, -1).getLong("id"));
+        assertEquals("기능 예시", State.doc(fresh, id).getString("name"));
+        assertEquals(6, State.items(State.doc(fresh, id)).length());
+    }
+
+    @Test
+    public void theExamplesLeaveAMemoThatIsThere() throws Exception {
+        JSONObject used = State.open(null, 1).state;
+        long first = State.docs(used).getJSONObject(0).getLong("id");
+        State.add(used, first, State.fields("우유", true, null, null), 2);
+        Templates.start(used, LocalDate.of(2026, 12, 28), 10);
+        assertEquals(2, State.docs(used).length());
+        assertEquals(1, State.items(State.doc(used, first)).length());
+    }
 }

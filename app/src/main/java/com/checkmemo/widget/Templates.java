@@ -28,15 +28,19 @@ final class Templates {
         JSONArray cart = new JSONArray();
         for (String s : new String[]{"우유", "달걀", "빵", "과일", "휴지"}) cart.put(State.fields(s, true, null, null));
         all.add(of(CART, "장바구니", cart));
-        all.add(of(TOUR, "기능 예시", new JSONArray()
+        all.add(tour());
+        for (int i = 0; i < saved(l).length(); i++) if (saved(l).optJSONObject(i) != null) all.add(saved(l).optJSONObject(i));
+        return all;
+    }
+
+    private static JSONObject tour() throws JSONException {
+        return of(TOUR, "기능 예시", new JSONArray()
                 .put(State.fields("연필을 누르면 항목을 고치거나 지울 수 있어요", false, null, null))
                 .put(State.fields("눌러서 체크해 보세요", true, null, null))
                 .put(State.fields("우산 (눌러서 상태를 바꿔요)", true, "있음", "없음"))
                 .put(State.fields("여행 숙소 (눌러서 상태를 바꿔요)", true, "확정", "미정"))
                 .put(State.fields("날짜를 넣으면 이렇게 보여요", true, null, null).put("in", 3))
-                .put(State.fields("일반 메모에도 날짜를 넣을 수 있어요", false, null, null).put("in", 7))));
-        for (int i = 0; i < saved(l).length(); i++) if (saved(l).optJSONObject(i) != null) all.add(saved(l).optJSONObject(i));
-        return all;
+                .put(State.fields("일반 메모에도 날짜를 넣을 수 있어요", false, null, null).put("in", 7)));
     }
 
     private static JSONObject of(String uid, String name, JSONArray items) throws JSONException {
@@ -126,5 +130,13 @@ final class Templates {
         // Undo is for what the user did in the document, not for how it came to be
         State.doc(s, id).put("trash", new JSONArray());
         return id;
+    }
+
+    /** The first document of a new user: the examples, in the place of the empty one, so that a new widget shows them too. */
+    static long start(JSONObject s, LocalDate today, long now) throws JSONException {
+        // addDoc() takes away a document that only stands in
+        if (State.untouched(s)) State.docs(s).getJSONObject(0).put("blank", true);
+        JSONObject tour = tour();
+        return make(s, tour.getString("name"), tour, today, now);
     }
 }

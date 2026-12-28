@@ -28,7 +28,7 @@
 
 ---
 
-### 작업 1: 저절로 띄울 조건과 예시로 시작하기
+### Task 1: 저절로 띄울 조건과 예시로 시작하기
 
 **Files:**
 - Modify: `app/src/main/java/com/checkmemo/widget/State.java`, `Templates.java`, `Store.java`(같은 폴더)
@@ -116,7 +116,7 @@ Expected: 모두 통과(기존 121개와 새 테스트 3개)
 
 ---
 
-### 작업 2: 안내 화면
+### Task 2: 안내 화면
 
 **Files:**
 - Create: `app/src/main/java/com/checkmemo/widget/GuideActivity.java`

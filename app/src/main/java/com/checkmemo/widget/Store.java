@@ -159,6 +159,16 @@ final class Store {
         else prefs(ctx).unregisterOnSharedPreferenceChangeListener(l);
     }
 
+    // ---- the guide of the first run ----
+
+    static boolean guideSeen(Context ctx) {
+        return prefs(ctx).getBoolean("guide_seen", false);
+    }
+
+    static void setGuideSeen(Context ctx) {
+        prefs(ctx).edit().putBoolean("guide_seen", true).apply();
+    }
+
     // ---- each widget: its document, and edit mode ----
 
     static long widgetDoc(Context ctx, int widgetId) {
