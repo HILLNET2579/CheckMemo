@@ -161,6 +161,16 @@ final class Looks {
         return l.optInt("day") == DDay.LEFT ? DDay.LEFT : DDay.COUNT;
     }
 
+    /** Whether the user turned off all motion, in the app and in the widgets. */
+    static boolean noMotion(JSONObject l) {
+        return l.optBoolean("noMotion");
+    }
+
+    /** Whether widgets stand still: by their own switch, or with everything else. */
+    static boolean noWidgetMotion(JSONObject l) {
+        return noMotion(l) || l.optBoolean("noWidgetMotion");
+    }
+
     /** Sets one of the settings of the app, which the widgets follow. */
     static void setDefault(JSONObject l, String key, Object value) throws JSONException {
         l.put(key, value);

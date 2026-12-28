@@ -47,4 +47,12 @@ public class PeekTest {
         assertEquals(Peek.IN, peek.of(1, 6));
         assertTrue(peek.go(second, Peek.OUT));
     }
+
+    @Test
+    public void withoutMotionItIsShownOrNotAndNothingInBetween() {
+        assertEquals(Peek.SHOWN, Peek.still(Peek.IN));
+        assertEquals(Peek.SHOWN, Peek.still(Peek.SHOWN));
+        assertEquals(Peek.NONE, Peek.still(Peek.OUT));
+        assertEquals(Peek.NONE, Peek.still(Peek.NONE));
+    }
 }

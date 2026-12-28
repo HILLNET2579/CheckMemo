@@ -7,8 +7,6 @@ import android.app.Dialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.net.Uri;
-import android.os.Build;
-import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
@@ -27,6 +25,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 /** The settings of the app. The screen slides in from the right. */
@@ -41,20 +40,8 @@ public class MenuActivity extends ScreenActivity {
     private static final int HOLD_MIN = 200, HOLD_MAX = 1000, HOLD_STEP = 50;
 
     @Override
-    protected void onCreate(Bundle state) {
-        super.onCreate(state);
-        if (Build.VERSION.SDK_INT >= 34) {
-            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, R.anim.slide_in, R.anim.slide_stay);
-            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, R.anim.slide_stay, R.anim.slide_out);
-        } else if (state == null) {
-            overridePendingTransition(R.anim.slide_in, R.anim.slide_stay);
-        }
-    }
-
-    @Override
-    public void finish() {
-        super.finish();
-        if (Build.VERSION.SDK_INT < 34) overridePendingTransition(R.anim.slide_stay, R.anim.slide_out);
+    int[] slides() {
+        return new int[]{R.anim.slide_in, R.anim.slide_stay, R.anim.slide_stay, R.anim.slide_out};
     }
 
     /** The darker of the two colors is behind, and the entries stand out in the lighter one, by day and by night. */
@@ -73,10 +60,12 @@ public class MenuActivity extends ScreenActivity {
         list.addView(group(
                 entry("테마", Th.of(this, 0).name(), () -> startActivity(new Intent(this, ThemeActivity.class))),
                 entry("날짜 표시", DAYS[Looks.day(l)], () -> pick("날짜 표시", "글자 앞이나 뒤에 둔 날짜가 앱과 모든 위젯에서 이렇게 보여요", DAYS, "day", Looks.day(l))),
-                strike(look.optBoolean("strike")),
+                flip("취소선", look.optBoolean("strike"), to -> keep("strike", to)),
                 entry("위젯 글자 크기", SIZES[look.optInt("size")], () -> pick("위젯 글자 크기", ABOUT, SIZES, "size", look.optInt("size"))),
                 entry("위젯의 체크한 항목", CHECKED[look.optInt("checked")], () -> pick("위젯의 체크한 항목", ABOUT, CHECKED, "checked", look.optInt("checked"))),
                 entry("모든 위젯에 적용", "따로 설정한 위젯도 앱 설정 따르기", this::askAll)), margins(0, 8, 0, 0));
+        list.addView(text("움직임", 14, soft, true), margins(16, 28, 0, 0));
+        list.addView(group(motion()), margins(0, 8, 0, 0));
         list.addView(text("상호작용", 14, soft, true), margins(16, 28, 0, 0));
         list.addView(group(
                 entry("기본 체크 이름", Looks.base(l, true) + "/" + Looks.base(l, false), this::openBase),
@@ -150,18 +139,42 @@ public class MenuActivity extends ScreenActivity {
         if (!still) super.redraw();
     }
 
-    private View strike(boolean on) {
-        Switch s = toggle("취소선", on, 0);
+    private Switch flip(String name, boolean on, Consumer<Boolean> change) {
+        Switch s = toggle(name, on, 0);
         s.setTextSize(17);
         s.setMinHeight(dp(56));
         s.setPadding(dp(16), 0, dp(16), 0);
-        s.setOnCheckedChangeListener((v, to) -> {
-            // The screen shows it already, and made again it would cut off the move of the switch
-            still = true;
-            useLook("strike", to);
-            still = false;
-        });
+        s.setOnCheckedChangeListener((v, to) -> change.accept(to));
         return s;
+    }
+
+    private void keep(String key, boolean to) {
+        // The screen shows it already, and made again it would cut off the move of the switch
+        still = true;
+        useLook(key, to);
+        still = false;
+    }
+
+    /** The switches that turn off motion. The one of the widgets follows the first, and then cannot be changed. */
+    private View[] motion() {
+        Switch[] s = new Switch[2];
+        s[1] = flip("위젯 애니메이션 끄기", false, to -> {
+            if (s[1].isEnabled()) keep("noWidgetMotion", to);
+        });
+        s[0] = flip("애니메이션 끄기", noMotion(), to -> {
+            keep("noMotion", to);
+            follow(s[1]);
+        });
+        follow(s[1]);
+        return s;
+    }
+
+    private void follow(Switch widgets) {
+        // Disabled first, so that this is not taken for a choice of the user
+        widgets.setEnabled(false);
+        widgets.setChecked(Looks.noWidgetMotion(Store.looks(this)));
+        widgets.setEnabled(!noMotion());
+        widgets.setAlpha(noMotion() ? 0.4f : 1);
     }
 
     /** A window with three choices, which are saved as 0 to 2. */
@@ -180,13 +193,13 @@ public class MenuActivity extends ScreenActivity {
             toast("모든 위젯이 앱 설정을 따르고 있어요");
             return;
         }
-        font(new AlertDialog.Builder(this).setTitle("위젯 " + own + "개의 설정을 바꿀까요?")
+        dress(new AlertDialog.Builder(this).setTitle("위젯 " + own + "개의 설정을 바꿀까요?")
                 .setMessage("따로 정한 설정은 지워지고, 되돌릴 수 없어요.")
                 .setNegativeButton("취소", null)
                 .setPositiveButton("적용", (x, w) -> {
                     Store.followAll(this, ids);
                     MemoWidget.updateAll(this);
-                }).show().getWindow().getDecorView());
+                }).show());
     }
 
     // ---- the ready-made pair of words ----
@@ -294,6 +307,7 @@ public class MenuActivity extends ScreenActivity {
         buttons.addView(ok, wrap());
         panel.addView(buttons, margins(0, 14, 0, 0));
         w.setContentView(font(panel));
+        quiet(w.getWindow());
         w.show();
     }
 

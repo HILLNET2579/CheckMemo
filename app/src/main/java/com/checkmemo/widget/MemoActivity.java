@@ -3,6 +3,7 @@ package com.checkmemo.widget;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.res.ColorStateList;
 import android.graphics.Rect;
 import android.graphics.Typeface;
@@ -11,6 +12,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.text.InputFilter;
@@ -21,6 +23,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -47,6 +50,56 @@ abstract class MemoActivity extends Activity {
         bold = getResources().getFont(R.font.pretendard_bold);
         widgetId = getIntent().getIntExtra(MemoWidget.EXTRA_WIDGET, 0);
         loadColors();
+        if (Build.VERSION.SDK_INT >= 34 || state == null) transition(true);
+    }
+
+    @Override
+    public void finish() {
+        // Again, as the setting may have changed since the screen was opened
+        if (Build.VERSION.SDK_INT >= 34) transition(false);
+        super.finish();
+        if (Build.VERSION.SDK_INT < 34) transition(false);
+    }
+
+    // ---- motion, which the user can turn off ----
+
+    boolean noMotion() {
+        return Looks.noMotion(Store.looks(this));
+    }
+
+    /** How long a motion takes: as given, or no time at all. */
+    int ms(int usual) {
+        return noMotion() ? 0 : usual;
+    }
+
+    /** What comes and what goes when this screen opens, and then when it closes. Null: as the system does it. */
+    int[] slides() {
+        return null;
+    }
+
+    @SuppressWarnings("deprecation")
+    private void transition(boolean opens) {
+        int[] a = noMotion() ? new int[4] : slides();
+        if (Build.VERSION.SDK_INT < 34) {
+            if (a != null) overridePendingTransition(a[opens ? 0 : 2], a[opens ? 1 : 3]);
+        } else if (a == null) {
+            clearOverrideActivityTransition(OVERRIDE_TRANSITION_OPEN);
+            clearOverrideActivityTransition(OVERRIDE_TRANSITION_CLOSE);
+        } else {
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, a[0], a[1]);
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, a[2], a[3]);
+        }
+    }
+
+    /** Call it when the window has its content: before that, the theme sets the motion again. */
+    void quiet(Window w) {
+        if (noMotion()) w.setWindowAnimations(0);
+    }
+
+    /** Gives a window of the system the font of the app. */
+    void dress(Dialog d) {
+        font(d.getWindow().getDecorView());
+        quiet(d.getWindow());
     }
 
     @Override
@@ -57,6 +110,7 @@ abstract class MemoActivity extends Activity {
             return view.onApplyWindowInsets(insets);
         });
         super.setContentView(font(v));
+        quiet(getWindow());
         replayTouch();
     }
 
@@ -284,7 +338,13 @@ abstract class MemoActivity extends Activity {
     /** A row with a switch. A touch shows on the whole row, or only on the switch when that is what was touched. */
     @SuppressLint("ClickableViewAccessibility")
     Switch toggle(String name, boolean on, float radius) {
-        Switch s = new Switch(this);
+        Switch s = new Switch(this) {
+            @Override
+            public void setChecked(boolean to) {
+                super.setChecked(to);
+                if (isLaidOut() && noMotion()) jumpDrawablesToCurrentState();
+            }
+        };
         s.setBackground(null);
         press(s, radius);
         s.setOnTouchListener((v, e) -> {
@@ -321,7 +381,7 @@ abstract class MemoActivity extends Activity {
     /** Marks the button of a window that removes something. */
     void danger(AlertDialog d, int button) {
         d.getButton(button).setTextColor(error);
-        font(d.getWindow().getDecorView());
+        dress(d);
     }
 
     void toast(String s) {

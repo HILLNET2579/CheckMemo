@@ -99,7 +99,7 @@ public class GuideActivity extends ScreenActivity {
         show();
         content.setTranslationX(dp(24) * by);
         content.setAlpha(0);
-        content.animate().translationX(0).alpha(1).setDuration(150);
+        content.animate().translationX(0).alpha(1).setDuration(ms(150));
         return true;
     }
 

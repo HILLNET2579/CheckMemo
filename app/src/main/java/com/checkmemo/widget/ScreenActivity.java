@@ -149,7 +149,7 @@ abstract class ScreenActivity extends MemoActivity {
         }
         w.setElevation(dp(10));
         w.setOverlapAnchor(true);
-        w.setAnimationStyle(R.style.MemoPopup);
+        w.setAnimationStyle(noMotion() ? 0 : R.style.MemoPopup);
         p.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         w.showAsDropDown(anchor, anchor.getWidth() - p.getMeasuredWidth(), 0, Gravity.TOP | Gravity.START);
     }

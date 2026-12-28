@@ -492,7 +492,11 @@ public class AddActivity extends MemoActivity {
         buttons.setVisibility(View.VISIBLE);
         refresh();
         // To the date and what can be set for it
-        form.post(() -> form.smoothScrollTo(0, form.getChildAt(0).getHeight()));
+        form.post(() -> {
+            int end = form.getChildAt(0).getHeight();
+            if (noMotion()) form.scrollTo(0, end);
+            else form.smoothScrollTo(0, end);
+        });
     }
 
     private void choose(LocalDate date) {

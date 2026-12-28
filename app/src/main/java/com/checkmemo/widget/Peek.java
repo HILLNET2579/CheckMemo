@@ -23,6 +23,11 @@ final class Peek {
         return this.widget == widget && this.item == item ? phase : NONE;
     }
 
+    /** What is shown without motion: the end of each fade at once. */
+    static int still(int phase) {
+        return phase == IN ? SHOWN : phase == OUT ? NONE : phase;
+    }
+
     /** The next phase, when its time has come. Returns false when another tap came after this one. */
     boolean go(int turn, int phase) {
         if (turn != this.turn) return false;

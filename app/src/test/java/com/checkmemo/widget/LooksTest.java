@@ -385,4 +385,35 @@ public class LooksTest {
         assertEquals(Templates.Saved.YES, Templates.save(l, State.doc(s, doc), false));
         assertEquals(3, Templates.all(l).size());
     }
+
+    @Test
+    public void motionIsOnUntilItIsTurnedOff() throws Exception {
+        JSONObject l = Looks.empty();
+        assertFalse(Looks.noMotion(l));
+        assertFalse(Looks.noWidgetMotion(l));
+        Looks.setDefault(l, "noWidgetMotion", true);
+        assertTrue(Looks.noWidgetMotion(l));
+        assertFalse("the app still moves", Looks.noMotion(l));
+    }
+
+    @Test
+    public void withoutAnyMotionWidgetsDoNotMoveEitherAndTheirOwnChoiceComesBack() throws Exception {
+        for (boolean own : new boolean[]{false, true}) {
+            JSONObject l = Looks.empty();
+            Looks.setDefault(l, "noWidgetMotion", own);
+            Looks.setDefault(l, "noMotion", true);
+            assertTrue(Looks.noWidgetMotion(l));
+            Looks.setDefault(l, "noMotion", false);
+            assertEquals(own, Looks.noWidgetMotion(l));
+        }
+    }
+
+    @Test
+    public void motionIsAChoiceOfThisDevice() throws Exception {
+        JSONObject l = Looks.empty();
+        Looks.setDefault(l, "noMotion", true);
+        assertFalse(Looks.export(l).has("noMotion"));
+        Looks.take(l, Looks.export(Looks.empty()));
+        assertTrue(Looks.noMotion(l));
+    }
 }

@@ -207,7 +207,7 @@ final class RowList extends LinearLayout {
             back(v);
             listener.change(index);
         } else if (slidesOut) {
-            v.animate().translationX(Math.signum(x) * getWidth()).setDuration(150).setUpdateListener(a -> invalidate())
+            v.animate().translationX(Math.signum(x) * getWidth()).setDuration(ui.ms(150)).setUpdateListener(a -> invalidate())
                     .withEndAction(() -> listener.delete(index));
         } else {
             back(v);
@@ -216,7 +216,7 @@ final class RowList extends LinearLayout {
     }
 
     private void back(View v) {
-        v.animate().translationX(0).setDuration(150).setUpdateListener(a -> invalidate());
+        v.animate().translationX(0).setDuration(ui.ms(150)).setUpdateListener(a -> invalidate());
     }
 
     /** The lines, and what a swipe will do, shown in the space that the row leaves. */
@@ -261,7 +261,7 @@ final class RowList extends LinearLayout {
         dragScroll = scrolled();
         keepTouch(true);
         row.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        row.animate().translationZ(ui.dp(8)).setDuration(100);
+        row.animate().translationZ(ui.dp(8)).setDuration(ui.ms(100));
         postOnAnimation(autoScroll);
     }
 
@@ -288,7 +288,7 @@ final class RowList extends LinearLayout {
         for (int i = 0; i < getChildCount(); i++) {
             if (i == from) continue;
             int shift = i > from && i <= to ? -step : i < from && i >= to ? step : 0;
-            getChildAt(i).animate().translationY(shift).setDuration(120);
+            getChildAt(i).animate().translationY(shift).setDuration(ui.ms(120));
         }
     }
 

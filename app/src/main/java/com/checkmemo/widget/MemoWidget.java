@@ -207,11 +207,13 @@ public class MemoWidget extends AppWidgetProvider {
         } else {
             int checked = look.optInt("checked"), count = Looks.checkedCount(items);
             int day = Looks.day(Store.looks(ctx));
+            boolean still = Looks.noWidgetMotion(Store.looks(ctx));
             boolean open = Store.widgetOpen(ctx, widgetId);
             for (JSONObject it : Looks.arrange(items, checked, open)) {
                 int peek = State.isCheck(it) ? Peek.NONE : PEEK.of(widgetId, it.optLong("id"));
-                peeking |= peek != Peek.NONE;
-                rows.addItem(it.optLong("id"), State.isCheck(it) || DDay.due(it) == null ? row(ctx, it, t, size, look.optBoolean("strike"), day) : peekRow(ctx, it, t, size, day, peek));
+                if (still) peek = Peek.still(peek);
+                peeking |= !still && peek != Peek.NONE;
+                rows.addItem(it.optLong("id"), State.isCheck(it) || DDay.due(it) == null ? row(ctx, it, t, size, look.optBoolean("strike"), day) : peekRow(ctx, it, t, size, day, peek, still));
             }
             if (checked == Looks.HIDE && count > 0) rows.addItem(FOLD_ROW_ID, foldRow(ctx, count, open, t, size));
         }
@@ -263,7 +265,7 @@ public class MemoWidget extends AppWidgetProvider {
      * A plain memo with a date, also while its days fade into its date, or the other way around. It always has this view, as
      * only a view that stays can move to another width.
      */
-    private static RemoteViews peekRow(Context ctx, JSONObject it, Th t, int size, int day, int peek) {
+    private static RemoteViews peekRow(Context ctx, JSONObject it, Th t, int size, int day, int peek, boolean still) {
         RemoteViews r = new RemoteViews(ctx.getPackageName(), DDay.low(it) ? R.layout.item_peek_below : R.layout.item_peek);
         LocalDate due = DDay.due(it), today = LocalDate.now();
         boolean now = today.equals(due), in = peek == Peek.IN || peek == Peek.SHOWN, fades = peek == Peek.IN || peek == Peek.OUT, low = DDay.low(it);
@@ -276,7 +278,7 @@ public class MemoWidget extends AppWidgetProvider {
         // Without a fade the flipper is left alone, as each call would fade it again, and both of its texts are the same
         r.setTextViewText(R.id.peek_usual, in && !fades ? other : usual);
         r.setTextViewText(R.id.peek_other, in || fades ? other : usual);
-        if (!low) {
+        if (!low && !still) {
             // The row moves its parts at once for a view that comes, but late for one that goes. The first of the two counts
             r.setViewVisibility(in ? R.id.peek_wide : R.id.peek_narrow, View.VISIBLE);
             r.setViewVisibility(in ? R.id.peek_narrow : R.id.peek_wide, View.GONE);
