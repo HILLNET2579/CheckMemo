@@ -27,7 +27,7 @@ public class BackupTest {
     }
 
     private void add(String text) throws Exception {
-        State.add(s, doc, State.fields(text, true, "O", "X", "2027-01-01", false), 10);
+        State.add(s, doc, State.fields(text, true, "O", "X", "2027-01-01", false, false), 10);
     }
 
     private long id(String text) {

@@ -5,10 +5,11 @@ import org.json.JSONObject;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 
-/** Target dates: an item's "due" (yyyy-MM-dd), and "autoDelete" to delete it from the next day on. */
+/** Target dates: an item's "due" (yyyy-MM-dd), "autoDelete" to delete it from the next day on, and "low" to show it below the words. */
 final class DDay {
     private DDay() {}
 
@@ -23,6 +24,20 @@ final class DDay {
 
     /** How a date is shown: D-3, the days left in words, or the date itself. */
     static final int COUNT = 0, LEFT = 1, DATE = 2;
+
+    static boolean low(JSONObject it) {
+        return it.optBoolean("low");
+    }
+
+    /** The place decides: the days that are left beside the words, as chosen in the settings, and the date below them. A tap shows the other. */
+    static int style(boolean low, int chosen, boolean peeked) {
+        return low == peeked ? chosen : DATE;
+    }
+
+    /** The empty places before the first day of a month, in weeks that start on Sunday. */
+    static int lead(YearMonth month) {
+        return month.atDay(1).getDayOfWeek().getValue() % 7;
+    }
 
     static String label(LocalDate due, LocalDate today, int style) {
         long days = ChronoUnit.DAYS.between(today, due);

@@ -157,7 +157,7 @@ public class StateTest {
     public void rewordChangesOnlyTheWords() throws Exception {
         JSONObject s = v1();
         long d = first(s);
-        State.update(s, d, 3, State.fields("c", true, "있음", "없음", "2026-12-31", true), 200);
+        State.update(s, d, 3, State.fields("c", true, "있음", "없음", "2026-12-31", true, false), 200);
         assertTrue(State.reword(s, d, 3, " new ", 300));
         JSONObject it = State.find(State.doc(s, d), 3);
         assertEquals("new", it.getString("text"));
@@ -364,7 +364,7 @@ public class StateTest {
     @Test
     public void automaticDeletionKeepsRedo() throws Exception {
         JSONObject s = empty();
-        State.add(s, first(s), State.fields("due", false, null, null, "2026-01-01", true), 10);
+        State.add(s, first(s), State.fields("due", false, null, null, "2026-01-01", true, false), 10);
         add(s, "a", 11);
         assertEquals("due", after(s, "undo", 12));
         assertTrue(State.purgeExpired(s, java.time.LocalDate.of(2026, 1, 2), 13));

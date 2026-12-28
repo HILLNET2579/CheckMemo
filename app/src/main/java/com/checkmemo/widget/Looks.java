@@ -156,9 +156,9 @@ final class Looks {
         return v < 0 || v > 2 ? normal : v;
     }
 
-    /** How dates are shown, in the app and in all widgets: one of the styles of DDay. */
+    /** How the days that are left are shown, in the app and in all widgets. DATE was a choice too, before items had a place for it. */
     static int day(JSONObject l) {
-        return oneOf3(l, null, "day", DDay.COUNT);
+        return l.optInt("day") == DDay.LEFT ? DDay.LEFT : DDay.COUNT;
     }
 
     /** Sets one of the settings of the app, which the widgets follow. */

@@ -27,12 +27,13 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.function.BooleanSupplier;
+import java.util.stream.IntStream;
 
 /** The settings of the app. The screen slides in from the right. */
 public class MenuActivity extends ScreenActivity {
 
     /** An example of each way to show a date. */
-    private static final String[] DAYS = {"D-3", "3일 남음", "12월 31일"};
+    private static final String[] DAYS = {"D-3", "3일 남음"};
     private static final String[] SIZES = {"작게", "보통", "크게"}, CHECKED = {"그대로", "아래로", "숨기기"};
     private static final String ABOUT = "앱 설정을 따르는 위젯이 이렇게 보여요";
     private static final int EXPORT = 1, IMPORT = 2;
@@ -71,7 +72,7 @@ public class MenuActivity extends ScreenActivity {
         list.addView(text("화면", 14, soft, true), margins(16, 12, 0, 0));
         list.addView(group(
                 entry("테마", Th.of(this, 0).name(), () -> startActivity(new Intent(this, ThemeActivity.class))),
-                entry("날짜 표시", DAYS[Looks.day(l)], () -> pick("날짜 표시", "앱과 모든 위젯에서 이렇게 보여요", DAYS, "day", Looks.day(l))),
+                entry("날짜 표시", DAYS[Looks.day(l)], () -> pick("날짜 표시", "머리에 둔 날짜가 앱과 모든 위젯에서 이렇게 보여요", DAYS, "day", Looks.day(l))),
                 strike(look.optBoolean("strike")),
                 entry("위젯 글자 크기", SIZES[look.optInt("size")], () -> pick("위젯 글자 크기", ABOUT, SIZES, "size", look.optInt("size"))),
                 entry("위젯의 체크한 항목", CHECKED[look.optInt("checked")], () -> pick("위젯의 체크한 항목", ABOUT, CHECKED, "checked", look.optInt("checked"))),
@@ -168,7 +169,7 @@ public class MenuActivity extends ScreenActivity {
         int[] now = {value};
         LinearLayout p = panel();
         p.addView(text(title, 18, ink, true), match());
-        choices(p, about, names, new int[]{0, 1, 2}, value, v -> now[0] = v);
+        choices(p, about, names, IntStream.range(0, names.length).toArray(), value, v -> now[0] = v);
         window(p, () -> useLook(key, now[0]));
     }
 

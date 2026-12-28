@@ -22,7 +22,7 @@ public class TemplatesTest {
         s = State.open(null, 1).state;
         l = Looks.empty();
         doc = State.addDoc(s, "여행", 1);
-        State.add(s, doc, State.fields("여권", true, "챙김", "아직", "2027-01-01", true), 2);
+        State.add(s, doc, State.fields("여권", true, "챙김", "아직", "2027-01-01", true, false), 2);
         State.add(s, doc, State.fields("일찍 출발", false, null, null), 3);
         State.apply(s, doc, "toggle", State.items(State.doc(s, doc)).getJSONObject(0).getLong("id"), 4);
     }

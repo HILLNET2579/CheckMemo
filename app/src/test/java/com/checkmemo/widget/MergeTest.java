@@ -133,7 +133,7 @@ public class MergeTest {
 
     @Test
     public void autoDeleteElsewhereDoesNotBeatAnUndo() throws Exception {
-        State.add(a, doc(a), State.fields("due", false, null, null, "2026-01-01", true), 20);
+        State.add(a, doc(a), State.fields("due", false, null, null, "2026-01-01", true, false), 20);
         sync();
         LocalDate later = LocalDate.of(2026, 1, 2);
         long now = 1767400000000L; // 2026-01-03

@@ -146,10 +146,9 @@ public class DocActivity extends ScreenActivity {
         row.addView(handle);
 
         LocalDate due = DDay.due(it), today = LocalDate.now();
-        String day = due == null ? null : DDay.label(due, today, dayStyle);
-        String date = due == null ? null : DDay.label(due, today, DDay.DATE);
-        // As in the widget: a whole date is long, and stands below the words
-        boolean below = day != null && dayStyle == DDay.DATE;
+        String day = due == null ? null : DDay.label(due, today, DDay.style(DDay.low(it), dayStyle, false));
+        String other = due == null ? null : DDay.label(due, today, DDay.style(DDay.low(it), dayStyle, true));
+        boolean below = day != null && DDay.low(it);
         boolean check = State.isCheck(it), on = it.optBoolean("check");
         if (check) {
             String word = State.word(it, on);
@@ -165,7 +164,7 @@ public class DocActivity extends ScreenActivity {
             touch.setOnClickListener(v -> run("toggle", id));
             row.addView(press(touch, 10), end(word != null ? 10 : 4));
         } else if (day != null && !below) {
-            row.addView(peek(tag(day, today.equals(due)), tag(date, today.equals(due)), words), end(10));
+            row.addView(peek(tag(day, today.equals(due)), tag(other, today.equals(due)), words, Gravity.CENTER), end(10));
         }
         LinearLayout middle = column();
         row.addView(middle, weight());
@@ -176,13 +175,17 @@ public class DocActivity extends ScreenActivity {
             TextView text = text(words, 16, on ? soft : ink, false);
             if (on && strike) text.setText(MemoWidget.struck(words));
             text.setMinHeight(dp(44));
-            text.setGravity(Gravity.CENTER_VERTICAL);
+            // Close to the date below it, and both keep their room for a touch
+            text.setGravity(below ? Gravity.BOTTOM : Gravity.CENTER_VERTICAL);
             text.setOnClickListener(v -> type(id));
             press(text, 8);
             middle.addView(text, match());
         }
-        if (below) middle.addView(text(day, 13, today.equals(due) ? ink : soft, true), match());
-        else if (check && day != null) row.addView(peek(text(day, 15, soft, true), text(date, 15, soft, true), words), end(2));
+        if (below) {
+            int color = today.equals(due) ? ink : soft;
+            middle.addView(peek(text(day, 13, color, true), text(other, 13, color, true), words, Gravity.START | Gravity.TOP), wrap());
+        }
+        else if (check && day != null) row.addView(peek(text(day, 15, soft, true), text(other, 15, soft, true), words, Gravity.CENTER), end(2));
 
         ImageView pencil = control(R.drawable.ic_edit, "수정, " + words), delete = control(R.drawable.ic_trash, "삭제, " + words);
         pencil.setOnClickListener(v -> input(id));
@@ -247,20 +250,20 @@ public class DocActivity extends ScreenActivity {
         return t;
     }
 
-    /** The days that are left. A tap shows the date in their place for a moment, as in the widget. */
-    private View peek(TextView days, TextView date, String words) {
+    /** The days that are left, or the date. A tap shows the other in its place for a moment, as in the widget. */
+    private View peek(TextView days, TextView date, String words, int gravity) {
         FrameLayout both = new FrameLayout(this), touch = new FrameLayout(this);
         // One background that stays, while the words on it fade
         both.setBackground(days.getBackground());
         for (TextView t : new TextView[]{days, date}) {
             t.setBackground(null);
-            both.addView(t, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+            both.addView(t, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, gravity));
         }
         date.setAlpha(0);
         date.setVisibility(View.GONE);
         touch.setMinimumWidth(dp(44));
         touch.setMinimumHeight(dp(44));
-        touch.addView(both, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        touch.addView(both, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, gravity));
         touch.setContentDescription(words + ", " + days.getText());
         Runnable back = () -> fade(touch, days, date, words, false);
         touch.setOnClickListener(v -> {

@@ -16,7 +16,7 @@ import java.util.UUID;
  * with "replace" it was changed, and with "add" it was added. "redo" may be absent.
  * An item: {id, uid, mod, text} is a plain memo; with "check" (true/false) it is a check item,
  * and "on"/"off" hold the words shown when checked/unchecked (absent: a box).
- * "due" is its target date, and "autoDelete" deletes it from the next day on.
+ * "due" is its target date, "autoDelete" deletes it from the next day on, and "low" shows it below the words.
  * "id" is only for this device; "uid" is the same on every device. "mod" is the time of the last change.
  */
 final class State {
@@ -26,7 +26,7 @@ final class State {
     static final int MAX_DOCS = 50;
     private static final int MAX_TRASH = 50;
     static final String FIRST_DOC = "메모";
-    private static final String[] FIELDS = {"text", "check", "on", "off", "due", "autoDelete"};
+    private static final String[] FIELDS = {"text", "check", "on", "off", "due", "autoDelete", "low"};
 
     /** What open() found: the state, and the key to keep the raw text under when it was replaced. */
     static final class Opened {
@@ -238,11 +238,12 @@ final class State {
         return f;
     }
 
-    static JSONObject fields(String text, boolean check, String on, String off, String due, boolean autoDelete) throws JSONException {
+    static JSONObject fields(String text, boolean check, String on, String off, String due, boolean autoDelete, boolean low) throws JSONException {
         JSONObject f = fields(text, check, on, off);
         if (due != null) {
             f.put("due", due);
             if (autoDelete) f.put("autoDelete", true);
+            if (low) f.put("low", true);
         }
         return f;
     }
@@ -420,7 +421,7 @@ final class State {
 
     /** Whether two versions of an item say the same; the tick does not count. */
     private static boolean sameWords(JSONObject a, JSONObject b) {
-        for (String k : new String[]{"text", "on", "off", "due"}) if (!a.optString(k).equals(b.optString(k))) return false;
+        for (String k : new String[]{"text", "on", "off", "due", "low"}) if (!a.optString(k).equals(b.optString(k))) return false;
         return isCheck(a) == isCheck(b);
     }
 }

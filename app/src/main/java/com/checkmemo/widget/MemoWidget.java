@@ -192,7 +192,7 @@ public class MemoWidget extends AppWidgetProvider {
         // the rows
         RemoteViews.RemoteCollectionItems.Builder rows = new RemoteViews.RemoteCollectionItems.Builder()
                 .setHasStableIds(true)
-                .setViewTypeCount(5);
+                .setViewTypeCount(6);
         JSONObject look = Store.look(ctx, widgetId);
         int size = look.optInt("size");
         if (edit) {
@@ -207,7 +207,7 @@ public class MemoWidget extends AppWidgetProvider {
             int day = Looks.day(Store.looks(ctx));
             boolean open = Store.widgetOpen(ctx, widgetId);
             for (JSONObject it : Looks.arrange(items, checked, open)) {
-                int peek = State.isCheck(it) || DDay.due(it) == null || day == DDay.DATE ? Peek.NONE : PEEK.of(widgetId, it.optLong("id"));
+                int peek = State.isCheck(it) || DDay.due(it) == null ? Peek.NONE : PEEK.of(widgetId, it.optLong("id"));
                 rows.addItem(it.optLong("id"), peek == Peek.NONE || peek == Peek.SHOWN ? row(ctx, it, t, size, look.optBoolean("strike"), day, peek == Peek.SHOWN) : peekRow(ctx, it, t, size, day, peek));
             }
             if (checked == Looks.HIDE && count > 0) rows.addItem(FOLD_ROW_ID, foldRow(ctx, count, open, t, size));
@@ -253,32 +253,32 @@ public class MemoWidget extends AppWidgetProvider {
         return s;
     }
 
-    /** A plain memo while its days fade into its date, or back. */
+    /** A plain memo while its days fade into its date, or the other way around. */
     private static RemoteViews peekRow(Context ctx, JSONObject it, Th t, int size, int day, int peek) {
-        RemoteViews r = new RemoteViews(ctx.getPackageName(), R.layout.item_peek);
+        RemoteViews r = new RemoteViews(ctx.getPackageName(), DDay.low(it) ? R.layout.item_peek_below : R.layout.item_peek);
         LocalDate due = DDay.due(it), today = LocalDate.now();
-        String text = it.optString("text"), days = DDay.label(due, today, day), date = DDay.label(due, today, DDay.DATE);
-        boolean now = today.equals(due), in = peek == Peek.IN;
+        boolean now = today.equals(due), in = peek == Peek.IN, low = DDay.low(it);
+        String text = it.optString("text"), from = DDay.label(due, today, DDay.style(low, day, !in)), to = DDay.label(due, today, DDay.style(low, day, in));
         r.setInt(R.id.row, "setMinimumHeight", px(ctx, ROW[size]));
         r.setTextViewText(R.id.text, text);
         size(r, R.id.text, TEXT[size]);
         t.color(r, R.id.text, "setTextColor", Th.INK);
-        t.background(r, R.id.peek, now ? Th.TAG_ON : Th.TAG_OFF, now ? Th.ACCENT : Th.TRACK);
-        r.setTextViewText(R.id.peek_from, in ? days : date);
-        r.setTextViewText(R.id.peek_to, in ? date : days);
+        if (!low) t.background(r, R.id.peek, now ? Th.TAG_ON : Th.TAG_OFF, now ? Th.ACCENT : Th.TRACK);
+        r.setTextViewText(R.id.peek_from, from);
+        r.setTextViewText(R.id.peek_to, to);
         for (int v : new int[]{R.id.peek_from, R.id.peek_to}) {
             size(r, v, TAG[size]);
-            t.color(r, v, "setTextColor", now ? Th.ON_ACCENT : Th.INK);
+            t.color(r, v, "setTextColor", low ? now ? Th.INK : Th.SOFT : now ? Th.ON_ACCENT : Th.INK);
         }
         // The view may still show the end of the fade before
         r.setDisplayedChild(R.id.peek, 0);
         r.setDisplayedChild(R.id.peek, 1);
-        r.setContentDescription(R.id.row, text + ", " + (in ? date : days));
+        r.setContentDescription(R.id.row, text + ", " + to);
         r.setOnClickFillInIntent(R.id.row, fill("peek", it.optLong("id")));
         return r;
     }
 
-    /** peeked: the date stands in the place of the days that are left. */
+    /** peeked: the days that are left and the date have changed places. */
     private static RemoteViews row(Context ctx, JSONObject it, Th t, int size, boolean strike, int day, boolean peeked) {
         RemoteViews r = new RemoteViews(ctx.getPackageName(), R.layout.item);
         String text = it.optString("text");
@@ -290,10 +290,10 @@ public class MemoWidget extends AppWidgetProvider {
         size(r, R.id.tag, TAG[size]);
         r.setInt(R.id.row, "setMinimumHeight", px(ctx, ROW[size]));
         LocalDate due = DDay.due(it), today = LocalDate.now();
-        String dday = due == null ? "" : DDay.label(due, today, peeked ? DDay.DATE : day);
+        String dday = due == null ? "" : DDay.label(due, today, DDay.style(DDay.low(it), day, peeked));
         // a plain memo has it in a box before the words, and a check item has faint words at the end.
-        // A whole date is long, and stands below the words so that they keep their room
-        boolean check = State.isCheck(it), now = today.equals(due), below = due != null && day == DDay.DATE;
+        // Below the words it is the date itself
+        boolean check = State.isCheck(it), now = today.equals(due), below = due != null && DDay.low(it);
         r.setViewVisibility(R.id.dday_below, below ? View.VISIBLE : View.GONE);
         r.setTextViewText(R.id.dday_below, dday);
         t.color(r, R.id.dday_below, "setTextColor", now ? Th.INK : Th.SOFT);
@@ -304,8 +304,8 @@ public class MemoWidget extends AppWidgetProvider {
         r.setViewVisibility(R.id.dday_right, due != null && !below && check ? View.VISIBLE : View.GONE);
         r.setTextViewText(R.id.dday_right, dday);
         t.color(r, R.id.dday_right, "setTextColor", Th.SOFT);
-        // only a check item answers to a tap, and a plain memo that shows how many days are left
-        boolean peeks = !check && due != null && !below;
+        // only a check item answers to a tap, and a plain memo with a date
+        boolean peeks = !check && due != null;
         r.setInt(R.id.row, "setBackgroundResource", check || peeks ? R.drawable.row_press : 0);
         if (!check) {
             r.setViewVisibility(R.id.box, View.GONE);

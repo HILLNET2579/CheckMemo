@@ -319,8 +319,10 @@ public class LooksTest {
     public void theDateStyleStartsAsItWas() throws Exception {
         JSONObject l = Looks.empty();
         assertEquals(DDay.COUNT, Looks.day(l));
+        Looks.setDefault(l, "day", DDay.LEFT);
+        assertEquals(DDay.LEFT, Looks.day(l));
         Looks.setDefault(l, "day", DDay.DATE);
-        assertEquals(DDay.DATE, Looks.day(l));
+        assertEquals("the date itself was a choice once", DDay.COUNT, Looks.day(l));
         Looks.setDefault(l, "day", 7);
         assertEquals(DDay.COUNT, Looks.day(l));
     }
