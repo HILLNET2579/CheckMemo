@@ -14,6 +14,7 @@ import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.StrikethroughSpan;
 import android.util.TypedValue;
+import android.view.ViewGroup;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -205,11 +206,15 @@ public class MemoWidget extends AppWidgetProvider {
         } else {
             int checked = look.optInt("checked"), count = Looks.checkedCount(items);
             int day = Looks.day(Store.looks(ctx));
-            boolean open = Store.widgetOpen(ctx, widgetId);
+            boolean open = Store.widgetOpen(ctx, widgetId), peeking = false;
             for (JSONObject it : Looks.arrange(items, checked, open)) {
-                int peek = State.isCheck(it) || DDay.due(it) == null ? Peek.NONE : PEEK.of(widgetId, it.optLong("id"));
-                rows.addItem(it.optLong("id"), steady(it, peek) ? row(ctx, it, t, size, look.optBoolean("strike"), day, peek == Peek.SHOWN) : peekRow(ctx, it, t, size, day, peek));
+                int peek = State.isCheck(it) ? Peek.NONE : PEEK.of(widgetId, it.optLong("id"));
+                peeking |= peek != Peek.NONE;
+                rows.addItem(it.optLong("id"), State.isCheck(it) || DDay.due(it) == null ? row(ctx, it, t, size, look.optBoolean("strike"), day) : peekRow(ctx, it, t, size, day, peek));
             }
+            // To be as high as its rows, the list measures them on copies. The motion would begin on a copy, which then takes the
+            // place of the row at once. So for these seconds it fills its room, where a tap on the space below the rows does nothing
+            v.setViewLayoutHeight(R.id.list, peeking ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT, TypedValue.COMPLEX_UNIT_PX);
             if (checked == Looks.HIDE && count > 0) rows.addItem(FOLD_ROW_ID, foldRow(ctx, count, open, t, size));
         }
         v.setRemoteAdapter(R.id.list, rows.build());
@@ -254,49 +259,43 @@ public class MemoWidget extends AppWidgetProvider {
     }
 
     /**
-     * Whether an item is shown by row(). A plain memo with its days before the words always has the view of peekRow(), as only
-     * a view that stays can move to another width. One with its date below has it only while it fades.
+     * A plain memo with a date, also while its days fade into its date, or the other way around. It always has this view, as
+     * only a view that stays can move to another width.
      */
-    private static boolean steady(JSONObject it, int peek) {
-        if (State.isCheck(it) || DDay.due(it) == null) return true;
-        return DDay.low(it) && (peek == Peek.NONE || peek == Peek.SHOWN);
-    }
-
-    /** A plain memo with a date, also while its days fade into its date, or the other way around. */
     private static RemoteViews peekRow(Context ctx, JSONObject it, Th t, int size, int day, int peek) {
         RemoteViews r = new RemoteViews(ctx.getPackageName(), DDay.low(it) ? R.layout.item_peek_below : R.layout.item_peek);
         LocalDate due = DDay.due(it), today = LocalDate.now();
         boolean now = today.equals(due), in = peek == Peek.IN || peek == Peek.SHOWN, fades = peek == Peek.IN || peek == Peek.OUT, low = DDay.low(it);
-        String text = it.optString("text"), to = DDay.label(due, today, DDay.style(low, day, in)), from = DDay.label(due, today, DDay.style(low, day, !in));
+        String text = it.optString("text"), usual = DDay.label(due, today, DDay.style(low, day, false)), other = DDay.label(due, today, DDay.style(low, day, true));
         r.setInt(R.id.row, "setMinimumHeight", px(ctx, ROW[size]));
         r.setTextViewText(R.id.text, text);
         size(r, R.id.text, TEXT[size]);
         t.color(r, R.id.text, "setTextColor", Th.INK);
         if (!low) t.background(r, R.id.peek, now ? Th.TAG_ON : Th.TAG_OFF, now ? Th.ACCENT : Th.TRACK);
         // Without a fade the flipper is left alone, as each call would fade it again, and both of its texts are the same
-        r.setTextViewText(R.id.peek_from, fades ? from : to);
-        r.setTextViewText(R.id.peek_to, to);
+        r.setTextViewText(R.id.peek_usual, in && !fades ? other : usual);
+        r.setTextViewText(R.id.peek_other, in || fades ? other : usual);
         if (!low) {
             // The row moves its parts at once for a view that comes, but late for one that goes. The first of the two counts
             r.setViewVisibility(in ? R.id.peek_wide : R.id.peek_narrow, View.VISIBLE);
             r.setViewVisibility(in ? R.id.peek_narrow : R.id.peek_wide, View.GONE);
         }
-        for (int v : new int[]{R.id.peek_from, R.id.peek_to}) {
+        for (int v : new int[]{R.id.peek_usual, R.id.peek_other}) {
             size(r, v, TAG[size]);
             t.color(r, v, "setTextColor", low ? now ? Th.INK : Th.SOFT : now ? Th.ON_ACCENT : Th.INK);
         }
         if (fades) {
             // The view may still show the end of the fade before
-            r.setDisplayedChild(R.id.peek, 0);
-            r.setDisplayedChild(R.id.peek, 1);
+            r.setDisplayedChild(R.id.peek, in ? 0 : 1);
+            r.setDisplayedChild(R.id.peek, in ? 1 : 0);
         }
-        r.setContentDescription(R.id.row, text + ", " + to);
+        r.setContentDescription(R.id.row, text + ", " + (in ? other : usual));
         r.setOnClickFillInIntent(R.id.row, fill("peek", it.optLong("id")));
         return r;
     }
 
-    /** peeked: the days that are left and the date have changed places. */
-    private static RemoteViews row(Context ctx, JSONObject it, Th t, int size, boolean strike, int day, boolean peeked) {
+    /** A check item, or a plain memo without a date. */
+    private static RemoteViews row(Context ctx, JSONObject it, Th t, int size, boolean strike, int day) {
         RemoteViews r = new RemoteViews(ctx.getPackageName(), R.layout.item);
         String text = it.optString("text");
         r.setTextViewText(R.id.text, text);
@@ -306,26 +305,24 @@ public class MemoWidget extends AppWidgetProvider {
         size(r, R.id.tag, TAG[size]);
         r.setInt(R.id.row, "setMinimumHeight", px(ctx, ROW[size]));
         LocalDate due = DDay.due(it), today = LocalDate.now();
-        String dday = due == null ? "" : DDay.label(due, today, DDay.style(DDay.low(it), day, peeked));
-        // a check item has it in faint words at the end; for a plain memo with it before the words see peekRow().
-        // Below the words it is the date itself
+        String dday = due == null ? "" : DDay.label(due, today, DDay.style(DDay.low(it), day, false));
+        // In faint words at the end, or the date itself below the words
         boolean check = State.isCheck(it), now = today.equals(due), below = due != null && DDay.low(it);
         r.setViewVisibility(R.id.dday_below, below ? View.VISIBLE : View.GONE);
         r.setTextViewText(R.id.dday_below, dday);
         t.color(r, R.id.dday_below, "setTextColor", now ? Th.INK : Th.SOFT);
-        r.setViewVisibility(R.id.dday_right, due != null && !below && check ? View.VISIBLE : View.GONE);
+        r.setViewVisibility(R.id.dday_right, due != null && !below ? View.VISIBLE : View.GONE);
         r.setTextViewText(R.id.dday_right, dday);
         t.color(r, R.id.dday_right, "setTextColor", Th.SOFT);
-        // only a check item answers to a tap, and a plain memo with a date
-        boolean peeks = !check && due != null;
-        r.setInt(R.id.row, "setBackgroundResource", check || peeks ? R.drawable.row_press : 0);
+        // Here only a check item answers to a tap
+        r.setInt(R.id.row, "setBackgroundResource", check ? R.drawable.row_press : 0);
         if (!check) {
             r.setViewVisibility(R.id.box, View.GONE);
             r.setViewVisibility(R.id.tag, View.GONE);
             t.color(r, R.id.text, "setTextColor", Th.INK);
             // The view may have shown a check item before, and would still tick it
-            r.setOnClickFillInIntent(R.id.row, peeks ? fill("peek", it.optLong("id")) : new Intent());
-            r.setContentDescription(R.id.row, text + (due == null ? "" : ", " + dday));
+            r.setOnClickFillInIntent(R.id.row, new Intent());
+            r.setContentDescription(R.id.row, text);
             return r;
         }
         boolean on = it.optBoolean("check");

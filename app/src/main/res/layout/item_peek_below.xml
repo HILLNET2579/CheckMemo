@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- As item_peek, with the date below the words. Not part of item.xml: a flipper fades each time that the widget is updated -->
+<!-- As item_peek, with the date below the words -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/row"
     android:layout_width="match_parent"
@@ -28,7 +28,7 @@
         android:outAnimation="@anim/peek_out">
 
         <TextView
-            android:id="@+id/peek_from"
+            android:id="@+id/peek_usual"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="start"
@@ -38,7 +38,7 @@
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/peek_to"
+            android:id="@+id/peek_other"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="start"
