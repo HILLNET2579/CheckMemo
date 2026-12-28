@@ -302,10 +302,10 @@ abstract class MemoActivity extends Activity {
         s.setTextSize(16);
         s.setTextColor(ink);
         s.setMinHeight(dp(48));
-        LayerDrawable thumb = new LayerDrawable(new Drawable[]{pill(onAccent, ground, 22, 22)});
+        LayerDrawable thumb = new LayerDrawable(new Drawable[]{pill(onAccent, ground, 16, 16)});
         thumb.setLayerInset(0, dp(3), dp(3), dp(3), dp(3));
         s.setThumbDrawable(thumb);
-        s.setTrackDrawable(pill(accent, soft, 50, 28));
+        s.setTrackDrawable(pill(accent, soft, 44, 22));
         s.setChecked(on);
         return s;
     }
