@@ -276,7 +276,11 @@ public class MemoWidget extends AppWidgetProvider {
         // Without a fade the flipper is left alone, as each call would fade it again, and both of its texts are the same
         r.setTextViewText(R.id.peek_from, fades ? from : to);
         r.setTextViewText(R.id.peek_to, to);
-        if (!low) r.setViewVisibility(R.id.peek_wide, in ? View.VISIBLE : View.GONE);
+        if (!low) {
+            // The row moves its parts at once for a view that comes, but late for one that goes. The first of the two counts
+            r.setViewVisibility(in ? R.id.peek_wide : R.id.peek_narrow, View.VISIBLE);
+            r.setViewVisibility(in ? R.id.peek_narrow : R.id.peek_wide, View.GONE);
+        }
         for (int v : new int[]{R.id.peek_from, R.id.peek_to}) {
             size(r, v, TAG[size]);
             t.color(r, v, "setTextColor", low ? now ? Th.INK : Th.SOFT : now ? Th.ON_ACCENT : Th.INK);

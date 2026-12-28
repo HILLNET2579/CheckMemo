@@ -5,7 +5,7 @@ final class Peek {
     /** Fading in and out, and standing still in between, so that other changes of the widget do not fade it again. */
     static final int NONE = 0, IN = 1, SHOWN = 2, OUT = 3;
     /** How long the date stays, and how long one fades into the other, as in res/anim/peek_in and peek_out. */
-    static final int SHOW_MS = 3000, FADE_MS = 700;
+    static final int SHOW_MS = 3000, FADE_MS = 300;
 
     private int widget, phase, turn;
     private long item;

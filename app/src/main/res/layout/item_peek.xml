@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A plain memo with the days left before its words. When peek_wide comes or goes, the row moves its parts to their new places by itself -->
+<!-- A plain memo with the days left before its words. When peek_wide or peek_narrow comes, the row moves its parts to their new places by itself -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/row"
     android:layout_width="match_parent"
@@ -17,6 +17,11 @@
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:visibility="gone" />
+
+    <FrameLayout
+        android:id="@+id/peek_narrow"
+        android:layout_width="0dp"
+        android:layout_height="0dp" />
 
     <ViewFlipper
         android:id="@+id/peek"
