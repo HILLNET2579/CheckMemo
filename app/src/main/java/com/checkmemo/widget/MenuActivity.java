@@ -72,7 +72,7 @@ public class MenuActivity extends ScreenActivity {
         list.addView(text("화면", 14, soft, true), margins(16, 12, 0, 0));
         list.addView(group(
                 entry("테마", Th.of(this, 0).name(), () -> startActivity(new Intent(this, ThemeActivity.class))),
-                entry("날짜 표시", DAYS[Looks.day(l)], () -> pick("날짜 표시", "머리에 둔 날짜가 앱과 모든 위젯에서 이렇게 보여요", DAYS, "day", Looks.day(l))),
+                entry("날짜 표시", DAYS[Looks.day(l)], () -> pick("날짜 표시", "글자 앞이나 뒤에 둔 날짜가 앱과 모든 위젯에서 이렇게 보여요", DAYS, "day", Looks.day(l))),
                 strike(look.optBoolean("strike")),
                 entry("위젯 글자 크기", SIZES[look.optInt("size")], () -> pick("위젯 글자 크기", ABOUT, SIZES, "size", look.optInt("size"))),
                 entry("위젯의 체크한 항목", CHECKED[look.optInt("checked")], () -> pick("위젯의 체크한 항목", ABOUT, CHECKED, "checked", look.optInt("checked"))),

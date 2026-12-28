@@ -1,15 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A plain memo while its date fades. Not part of item.xml: a flipper fades each time that the widget is updated -->
+<!-- A plain memo with the days left before its words. When peek_wide comes or goes, the row moves its parts to their new places by itself -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/row"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:animateLayoutChanges="true"
     android:background="@drawable/row_press"
     android:gravity="center_vertical"
     android:minHeight="44dp"
     android:orientation="horizontal"
     android:paddingTop="4dp"
     android:paddingBottom="4dp">
+
+    <FrameLayout
+        android:id="@+id/peek_wide"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone" />
 
     <ViewFlipper
         android:id="@+id/peek"
@@ -18,6 +25,7 @@
         android:layout_marginEnd="10dp"
         android:background="@drawable/tag_off_t0"
         android:inAnimation="@anim/peek_in"
+        android:measureAllChildren="false"
         android:minWidth="44dp"
         android:minHeight="26dp"
         android:outAnimation="@anim/peek_out"

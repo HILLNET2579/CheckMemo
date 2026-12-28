@@ -208,7 +208,7 @@ public class MemoWidget extends AppWidgetProvider {
             boolean open = Store.widgetOpen(ctx, widgetId);
             for (JSONObject it : Looks.arrange(items, checked, open)) {
                 int peek = State.isCheck(it) || DDay.due(it) == null ? Peek.NONE : PEEK.of(widgetId, it.optLong("id"));
-                rows.addItem(it.optLong("id"), peek == Peek.NONE || peek == Peek.SHOWN ? row(ctx, it, t, size, look.optBoolean("strike"), day, peek == Peek.SHOWN) : peekRow(ctx, it, t, size, day, peek));
+                rows.addItem(it.optLong("id"), steady(it, peek) ? row(ctx, it, t, size, look.optBoolean("strike"), day, peek == Peek.SHOWN) : peekRow(ctx, it, t, size, day, peek));
             }
             if (checked == Looks.HIDE && count > 0) rows.addItem(FOLD_ROW_ID, foldRow(ctx, count, open, t, size));
         }
@@ -253,26 +253,39 @@ public class MemoWidget extends AppWidgetProvider {
         return s;
     }
 
-    /** A plain memo while its days fade into its date, or the other way around. */
+    /**
+     * Whether an item is shown by row(). A plain memo with its days before the words always has the view of peekRow(), as only
+     * a view that stays can move to another width. One with its date below has it only while it fades.
+     */
+    private static boolean steady(JSONObject it, int peek) {
+        if (State.isCheck(it) || DDay.due(it) == null) return true;
+        return DDay.low(it) && (peek == Peek.NONE || peek == Peek.SHOWN);
+    }
+
+    /** A plain memo with a date, also while its days fade into its date, or the other way around. */
     private static RemoteViews peekRow(Context ctx, JSONObject it, Th t, int size, int day, int peek) {
         RemoteViews r = new RemoteViews(ctx.getPackageName(), DDay.low(it) ? R.layout.item_peek_below : R.layout.item_peek);
         LocalDate due = DDay.due(it), today = LocalDate.now();
-        boolean now = today.equals(due), in = peek == Peek.IN, low = DDay.low(it);
-        String text = it.optString("text"), from = DDay.label(due, today, DDay.style(low, day, !in)), to = DDay.label(due, today, DDay.style(low, day, in));
+        boolean now = today.equals(due), in = peek == Peek.IN || peek == Peek.SHOWN, fades = peek == Peek.IN || peek == Peek.OUT, low = DDay.low(it);
+        String text = it.optString("text"), to = DDay.label(due, today, DDay.style(low, day, in)), from = DDay.label(due, today, DDay.style(low, day, !in));
         r.setInt(R.id.row, "setMinimumHeight", px(ctx, ROW[size]));
         r.setTextViewText(R.id.text, text);
         size(r, R.id.text, TEXT[size]);
         t.color(r, R.id.text, "setTextColor", Th.INK);
         if (!low) t.background(r, R.id.peek, now ? Th.TAG_ON : Th.TAG_OFF, now ? Th.ACCENT : Th.TRACK);
-        r.setTextViewText(R.id.peek_from, from);
+        // Without a fade the flipper is left alone, as each call would fade it again, and both of its texts are the same
+        r.setTextViewText(R.id.peek_from, fades ? from : to);
         r.setTextViewText(R.id.peek_to, to);
+        if (!low) r.setViewVisibility(R.id.peek_wide, in ? View.VISIBLE : View.GONE);
         for (int v : new int[]{R.id.peek_from, R.id.peek_to}) {
             size(r, v, TAG[size]);
             t.color(r, v, "setTextColor", low ? now ? Th.INK : Th.SOFT : now ? Th.ON_ACCENT : Th.INK);
         }
-        // The view may still show the end of the fade before
-        r.setDisplayedChild(R.id.peek, 0);
-        r.setDisplayedChild(R.id.peek, 1);
+        if (fades) {
+            // The view may still show the end of the fade before
+            r.setDisplayedChild(R.id.peek, 0);
+            r.setDisplayedChild(R.id.peek, 1);
+        }
         r.setContentDescription(R.id.row, text + ", " + to);
         r.setOnClickFillInIntent(R.id.row, fill("peek", it.optLong("id")));
         return r;
@@ -285,22 +298,17 @@ public class MemoWidget extends AppWidgetProvider {
         r.setTextViewText(R.id.text, text);
         size(r, R.id.text, TEXT[size]);
         size(r, R.id.dday_right, TEXT[size]);
-        size(r, R.id.dday_left, TAG[size]);
         size(r, R.id.dday_below, TAG[size]);
         size(r, R.id.tag, TAG[size]);
         r.setInt(R.id.row, "setMinimumHeight", px(ctx, ROW[size]));
         LocalDate due = DDay.due(it), today = LocalDate.now();
         String dday = due == null ? "" : DDay.label(due, today, DDay.style(DDay.low(it), day, peeked));
-        // a plain memo has it in a box before the words, and a check item has faint words at the end.
+        // a check item has it in faint words at the end; for a plain memo with it before the words see peekRow().
         // Below the words it is the date itself
         boolean check = State.isCheck(it), now = today.equals(due), below = due != null && DDay.low(it);
         r.setViewVisibility(R.id.dday_below, below ? View.VISIBLE : View.GONE);
         r.setTextViewText(R.id.dday_below, dday);
         t.color(r, R.id.dday_below, "setTextColor", now ? Th.INK : Th.SOFT);
-        r.setViewVisibility(R.id.dday_left, due != null && !below && !check ? View.VISIBLE : View.GONE);
-        r.setTextViewText(R.id.dday_left, dday);
-        t.background(r, R.id.dday_left, now ? Th.TAG_ON : Th.TAG_OFF, now ? Th.ACCENT : Th.TRACK);
-        t.color(r, R.id.dday_left, "setTextColor", now ? Th.ON_ACCENT : Th.INK);
         r.setViewVisibility(R.id.dday_right, due != null && !below && check ? View.VISIBLE : View.GONE);
         r.setTextViewText(R.id.dday_right, dday);
         t.color(r, R.id.dday_right, "setTextColor", Th.SOFT);

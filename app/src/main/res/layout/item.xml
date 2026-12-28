@@ -9,23 +9,6 @@
     android:paddingTop="4dp"
     android:paddingBottom="4dp">
 
-    <TextView
-        android:id="@+id/dday_left"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="10dp"
-        android:background="@drawable/tag_off_t0"
-        android:gravity="center"
-        android:maxLines="1"
-        android:minHeight="26dp"
-        android:minWidth="44dp"
-        android:paddingStart="7dp"
-        android:paddingEnd="7dp"
-        android:textColor="@color/t0_ink"
-        android:textSize="12sp"
-        android:textStyle="bold"
-        android:visibility="gone" />
-
     <!-- Not in a frame of their own: a row that is used again kept the width of the one shown before -->
     <ImageView
         android:id="@+id/box"

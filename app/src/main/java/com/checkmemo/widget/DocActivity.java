@@ -257,7 +257,9 @@ public class DocActivity extends ScreenActivity {
         both.setBackground(days.getBackground());
         for (TextView t : new TextView[]{days, date}) {
             t.setBackground(null);
-            both.addView(t, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, gravity));
+            font(t).measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+            // Its own width, also while the background around it is still narrower
+            both.addView(t, new FrameLayout.LayoutParams(t.getMeasuredWidth(), FrameLayout.LayoutParams.WRAP_CONTENT, gravity));
         }
         date.setAlpha(0);
         date.setVisibility(View.GONE);
@@ -281,7 +283,14 @@ public class DocActivity extends ScreenActivity {
         touch.setContentDescription(words + ", " + (show ? date : days).getText());
         date.setVisibility(View.VISIBLE);
         days.animate().alpha(show ? 0 : 1).setDuration(Peek.FADE_MS);
-        date.animate().alpha(show ? 1 : 0).setDuration(Peek.FADE_MS).withEndAction(show ? null : () -> date.setVisibility(View.GONE));
+        // The background, and with it the words beside it, goes along to the other width
+        View both = (View) date.getParent();
+        int from = both.getWidth(), to = (show ? date : days).getLayoutParams().width;
+        date.animate().alpha(show ? 1 : 0).setDuration(Peek.FADE_MS).withEndAction(show ? null : () -> date.setVisibility(View.GONE))
+                .setUpdateListener(a -> {
+                    both.getLayoutParams().width = Math.round(from + (to - from) * a.getAnimatedFraction());
+                    both.requestLayout();
+                });
     }
 
     private LinearLayout.LayoutParams end(int gap) {

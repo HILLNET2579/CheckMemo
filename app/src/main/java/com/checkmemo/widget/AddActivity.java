@@ -370,8 +370,8 @@ public class AddActivity extends MemoActivity {
         dayMore.setVisibility(advanced && due != null ? View.VISIBLE : View.GONE);
         if (due != null) {
             // The box of a check item is before its words, so the days stand after them
-            high.setText((kind == KIND_CHECK ? "오른쪽\n" : "머리\n") + day);
-            below.setText("바닥\n" + DDay.label(due, LocalDate.now(), DDay.DATE));
+            high.setText((kind == KIND_CHECK ? "글자 뒤\n" : "글자 앞\n") + day);
+            below.setText("글자 아래\n" + DDay.label(due, LocalDate.now(), DDay.DATE));
             paintChoice(high, !low, false);
             paintChoice(below, low, false);
         }
