@@ -2,6 +2,7 @@ package com.checkmemo.widget;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -105,10 +106,10 @@ public class TemplatesTest {
     @Test
     public void theExamplesTakeThePlaceOfTheUntouchedDocument() throws Exception {
         JSONObject fresh = State.open(null, 1).state;
-        long id = Templates.start(fresh, LocalDate.of(2026, 12, 28), 10);
-        assertEquals(1, State.docs(fresh).length());
+        assertTrue(Templates.start(fresh, LocalDate.of(2026, 12, 28), 10));
         // A widget without a document of its own shows the first one
-        assertEquals(id, State.docOrFirst(fresh, -1).getLong("id"));
+        long id = State.docOrFirst(fresh, -1).getLong("id");
+        assertEquals(1, State.docs(fresh).length());
         assertEquals("기능 예시", State.doc(fresh, id).getString("name"));
         assertEquals(6, State.items(State.doc(fresh, id)).length());
     }
@@ -118,8 +119,8 @@ public class TemplatesTest {
         JSONObject used = State.open(null, 1).state;
         long first = State.docs(used).getJSONObject(0).getLong("id");
         State.add(used, first, State.fields("우유", true, null, null), 2);
-        Templates.start(used, LocalDate.of(2026, 12, 28), 10);
-        assertEquals(2, State.docs(used).length());
+        assertFalse(Templates.start(used, LocalDate.of(2026, 12, 28), 10));
+        assertEquals(1, State.docs(used).length());
         assertEquals(1, State.items(State.doc(used, first)).length());
     }
 }

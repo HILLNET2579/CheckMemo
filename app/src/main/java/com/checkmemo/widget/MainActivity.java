@@ -1,15 +1,12 @@
 package com.checkmemo.widget;
 
 import android.app.AlertDialog;
-import android.appwidget.AppWidgetManager;
-import android.content.ComponentName;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -78,14 +75,5 @@ public class MainActivity extends ScreenActivity {
                 .setPositiveButton("삭제", (x, w) -> {
                     if (Store.edit(this, s -> State.deleteDoc(s, id, System.currentTimeMillis()))) MemoWidget.updateAll(this);
                 }).show(), AlertDialog.BUTTON_POSITIVE);
-    }
-
-    private void pin() {
-        AppWidgetManager mgr = getSystemService(AppWidgetManager.class);
-        if (mgr != null && mgr.isRequestPinAppWidgetSupported()) {
-            mgr.requestPinAppWidget(new ComponentName(this, MemoWidget.class), null, null);
-        } else {
-            Toast.makeText(this, "홈 화면을 길게 눌러 위젯 목록에서 추가하세요", Toast.LENGTH_LONG).show();
-        }
     }
 }

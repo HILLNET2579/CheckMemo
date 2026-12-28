@@ -1,6 +1,9 @@
 package com.checkmemo.widget;
 
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Intent;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.GestureDetector;
@@ -8,29 +11,40 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
-import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import org.json.JSONObject;
+
 import java.time.LocalDate;
 
-/** The three pages that a new user sees first. The settings open them again; then nothing is made at the end. */
+/** The three pages that a new user sees first, with examples to try. The settings open them again; then no widget is added at the end. */
 public class GuideActivity extends ScreenActivity {
 
     static final String EXTRA_AGAIN = "again";
-    private static final String PAGE = "page";
+    private static final String PAGE = "page", ASKED = "asked";
     private static final int PAGES = 3;
 
     private int page;
     /** When the page was turned last. */
     private long turned;
     private GestureDetector swipe;
+    /** How many widgets there were when the home screen was asked for one more; -1 while it was not. */
+    private int asked = -1;
+    private GuideDemo demo = new GuideDemo();
+    /** Whether the widget in the picture is in edit mode, and the part of it that was tapped last, from 1. */
+    private boolean editing;
+    private int tapped;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (state != null) page = state.getInt(PAGE);
+        if (state != null) {
+            page = state.getInt(PAGE);
+            asked = state.getInt(ASKED, -1);
+        }
         swipe = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override
             public boolean onFling(MotionEvent from, MotionEvent to, float vx, float vy) {
@@ -48,12 +62,20 @@ public class GuideActivity extends ScreenActivity {
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putInt(PAGE, page);
+        state.putInt(ASKED, asked);
     }
+
+    private boolean onRows;
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            // In the list of the last page a swipe is for its rows
+            Rect r = new Rect();
+            onRows = page == PAGES - 1 && example != null && example.getGlobalVisibleRect(r) && r.contains((int) e.getX(), (int) e.getY());
+        }
         // A swipe that began on a button must not press it too
-        if (swipe.onTouchEvent(e)) e.setAction(MotionEvent.ACTION_CANCEL);
+        if (!onRows && swipe.onTouchEvent(e)) e.setAction(MotionEvent.ACTION_CANCEL);
         return super.dispatchTouchEvent(e);
     }
 
@@ -69,6 +91,9 @@ public class GuideActivity extends ScreenActivity {
         if (page + by < 0 || page + by >= PAGES) return false;
         page += by;
         turned = SystemClock.uptimeMillis();
+        demo = new GuideDemo();
+        editing = false;
+        tapped = 0;
         toTop();
         show();
         content.setTranslationX(dp(24) * by);
@@ -82,18 +107,37 @@ public class GuideActivity extends ScreenActivity {
         finish();
     }
 
-    private void start() {
-        // A second tap may still arrive while the screen closes
-        if (isFinishing()) return;
-        long[] id = {-1};
-        Store.edit(this, s -> (id[0] = Templates.start(s, LocalDate.now(), System.currentTimeMillis())) >= 0);
-        if (id[0] < 0) {
-            toast("문서를 더 만들 수 없어요");
-            return;
-        }
+    /** The end of the guide: the examples, a widget that shows them, and the home screen where it is. */
+    private void addWidget() {
+        // A second tap may still arrive while the window of the home screen opens
+        if (asked >= 0 || isFinishing()) return;
+        asked = widgets();
+        Store.edit(this, s -> Templates.start(s, LocalDate.now(), System.currentTimeMillis()));
         MemoWidget.updateAll(this);
-        startActivity(new Intent(this, DocActivity.class).putExtra(MemoWidget.EXTRA_DOC, id[0]));
-        leave();
+        if (!pin()) leave();
+    }
+
+    private int widgets() {
+        return getSystemService(AppWidgetManager.class).getAppWidgetIds(new ComponentName(this, MemoWidget.class)).length;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (asked >= 0) arrive(5);
+    }
+
+    /** Back from the window of the home screen, which does not tell when it was cancelled. A new widget may take a moment. */
+    private void arrive(int tries) {
+        if (isFinishing()) return;
+        if (widgets() > asked) {
+            leave();
+            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } else if (tries == 0) {
+            leave();
+        } else {
+            content.postDelayed(() -> arrive(tries - 1), 100);
+        }
     }
 
     // ---- the pages ----
@@ -115,12 +159,12 @@ public class GuideActivity extends ScreenActivity {
         skip.setOnClickListener(v -> leave());
 
         LinearLayout bottom = column();
-        if (last && !again) bottom.addView(bigButton("기능 예시로 시작", v -> start()), margins(0, 0, 0, 8));
+        if (last && !again) bottom.addView(bigButton("홈 화면에 위젯 추가", v -> addWidget()), margins(0, 0, 0, 8));
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.addView(dots(), wrap());
         row.addView(text("", 16, ink, false), weight());
-        TextView next = button(!last ? "다음" : again ? "완료" : "그냥 시작", ink);
+        TextView next = button(!last ? "다음" : again ? "완료" : "나중에 하기", ink);
         next.setOnClickListener(v -> {
             // The second tap of a double tap on the page before must not close the last one unseen
             if (!turn(1) && SystemClock.uptimeMillis() - turned > ViewConfiguration.getDoubleTapTimeout()) leave();
@@ -131,21 +175,24 @@ public class GuideActivity extends ScreenActivity {
     }
 
     private void first() {
-        content.addView(widget(false), match());
+        example(widget(false));
+        content.addView(text("눌러 보세요", 14, soft, true), margins(18, 8, 0, 0));
         heading("홈 화면에서 바로 체크하세요");
         content.addView(text("앱을 열지 않아도 위젯에서 항목을 누르면 체크돼요.", 16, soft, false), margins(0, 8, 0, 0));
     }
 
     private void second() {
-        content.addView(widget(true), match());
+        example(widget(true));
         heading("위젯에서 모두 가능해요");
-        line(badge(1), "제목: 다른 문서로 바꾸거나 새로 만들어요");
-        line(badge(2), "＋: 메모나 체크 항목을 추가해요");
-        line(badge(3), "연필: 수정, 삭제, 되돌리기와 위젯 설정이 있어요");
+        parts[0] = line(badge(1), "제목: 다른 문서로 바꾸거나 새로 만들어요");
+        parts[1] = line(badge(2), "＋: 메모나 체크 항목을 추가해요");
+        parts[2] = line(badge(3), "연필: 수정, 삭제, 되돌리기와 위젯 설정이 있어요");
     }
 
     private void third() {
         heading("앱에서는 밀고 끌어서 정리해요");
+        example(list());
+        ((LinearLayout.LayoutParams) example.getLayoutParams()).topMargin = dp(16);
         String left = swipeWords(true, Store.swipe(this, true)), right = swipeWords(false, Store.swipe(this, false));
         if (left != null) line(sign("←"), left);
         if (right != null) line(sign("→"), right);
@@ -169,15 +216,17 @@ public class GuideActivity extends ScreenActivity {
         content.addView(t, margins(0, 24, 0, 0));
     }
 
-    private void line(View sign, String s) {
+    private TextView line(View sign, String s) {
         sign.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout l = new LinearLayout(this);
         l.setGravity(Gravity.CENTER_VERTICAL);
         l.addView(sign, wrap());
         LinearLayout.LayoutParams p = weight();
         p.setMarginStart(dp(12));
-        l.addView(text(s, 16, ink, false), p);
+        TextView words = text(s, 16, ink, false);
+        l.addView(words, p);
         content.addView(l, margins(0, 16, 0, 0));
+        return words;
     }
 
     private TextView sign(String s) {
@@ -211,29 +260,98 @@ public class GuideActivity extends ScreenActivity {
         return d;
     }
 
-    /** A picture of the widget. numbers: with one under each part that the page explains. */
+    /** Where the example of a page is, and on the second page the words about each part of the widget. */
+    private FrameLayout example;
+    private final TextView[] parts = new TextView[3];
+
+    private void example(View v) {
+        example = new FrameLayout(this);
+        example.addView(v);
+        content.addView(example, match());
+    }
+
+    /** Shows what was done to the example. The rest of the page stays, so that a screen reader does not start again. */
+    private void refresh() {
+        example.removeAllViews();
+        example.addView(page == PAGES - 1 ? list() : widget(page == 1));
+        if (page == 1) for (int i = 0; i < parts.length; i++) parts[i].setTypeface(tapped == i + 1 ? bold : regular);
+        replayTouch();
+    }
+
+    private void tap(int part, Runnable action) {
+        tapped = part;
+        action.run();
+        refresh();
+    }
+
+    /** The widget, to try. numbers: with one under each part that the page explains. */
     private View widget(boolean numbers) {
         LinearLayout w = column();
         w.setBackground(round(ground, dp(20), dp(1), track));
         w.setPadding(dp(18), dp(14), dp(14), dp(14));
         LinearLayout top = new LinearLayout(this);
-        TextView title = text("장보기 ▾", 17, ink, true);
+        TextView title = press(text(demo.name() + " ▾", 17, ink, true), 8);
         title.setGravity(Gravity.CENTER_VERTICAL);
         title.setMinHeight(dp(40));
+        title.setContentDescription(demo.name() + ", " + getString(R.string.pick_doc));
+        title.setOnClickListener(v -> tap(1, demo::next));
         top.addView(numbered(title, numbers ? 1 : 0, Gravity.START), weight());
-        top.addView(numbered(disc(R.drawable.ic_add, accent, onAccent), numbers ? 2 : 0, Gravity.CENTER_HORIZONTAL), wrap());
+        View add = disc(R.drawable.ic_add, R.string.add, accent, onAccent);
+        add.setOnClickListener(v -> tap(2, demo::add));
+        top.addView(numbered(add, numbers ? 2 : 0, Gravity.CENTER_HORIZONTAL), wrap());
         LinearLayout.LayoutParams p = wrap();
         p.setMarginStart(dp(8));
-        top.addView(numbered(disc(R.drawable.ic_edit, track, ink), numbers ? 3 : 0, Gravity.CENTER_HORIZONTAL), p);
+        View edit = disc(editing ? R.drawable.ic_check : R.drawable.ic_edit, editing ? R.string.done : R.string.edit, editing ? accent : track, editing ? onAccent : ink);
+        edit.setOnClickListener(v -> tap(3, () -> editing = !editing));
+        top.addView(numbered(edit, numbers ? 3 : 0, Gravity.CENTER_HORIZONTAL), p);
         w.addView(top, match());
-        w.addView(item("우유", true), margins(0, 4, 0, 0));
-        w.addView(item("달걀", false), match());
-        w.addView(item("빵", false), match());
-
-        for (int i = 0; i < w.getChildCount(); i++) w.getChildAt(i).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        w.setContentDescription("위젯 예시. 장보기 문서에 우유, 달걀, 빵이 있고 우유가 체크되어 있어요");
-        w.setScreenReaderFocusable(true);
+        for (int i = 0; i < demo.items().length(); i++) w.addView(item(demo.items().optJSONObject(i)), i == 0 ? margins(0, 4, 0, 0) : match());
         return w;
+    }
+
+    /** A document as the app shows it, to try the gestures. */
+    private View list() {
+        RowList rows = new RowList(this, new RowList.Listener() {
+            public void change(int i) { edited(); }
+            public void delete(int i) { apply("remove", demo.items().optJSONObject(i)); }
+            public void move(int from, int to) {
+                demo.move(from, to);
+                refresh();
+            }
+        });
+        rows.sortable = rows.slidesOut = true;
+        rows.setBackground(round(ground, dp(14), 0, 0));
+        // Over the rows, which reach into the corners
+        rows.setForeground(round(0, dp(14), dp(1), track));
+        rows.setClipToOutline(true);
+        for (int i = 0; i < demo.items().length(); i++) {
+            JSONObject it = demo.items().optJSONObject(i);
+            String words = it.optString("text");
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(4), dp(4), dp(4), dp(4));
+            row.setBackgroundColor(ground);
+            ImageView handle = icon(R.drawable.ic_grip, "순서 바꾸기, " + words);
+            handle.setColorFilter(soft);
+            row.addView(handle);
+            row.addView(item(it), weight());
+            View pencil = icon(R.drawable.ic_edit, "수정, " + words), trash = icon(R.drawable.ic_trash, "삭제, " + words);
+            pencil.setOnClickListener(v -> edited());
+            trash.setOnClickListener(v -> apply("remove", it));
+            if (Store.showsEdit(this)) row.addView(pencil);
+            if (Store.showsDelete(this)) row.addView(trash);
+            rows.addRow(row, handle);
+        }
+        return rows;
+    }
+
+    private void edited() {
+        toast("여기서 내용을 고칠 수 있어요");
+    }
+
+    private void apply(String op, JSONObject it) {
+        demo.apply(op, it.optLong("id"));
+        refresh();
     }
 
     private View numbered(View part, int number, int gravity) {
@@ -248,9 +366,10 @@ public class GuideActivity extends ScreenActivity {
         return c;
     }
 
-    private ImageView disc(int icon, int fill, int color) {
-        ImageView v = new ImageView(this);
+    private ImageView disc(int icon, int description, int fill, int color) {
+        ImageView v = press(new ImageView(this), 20, color);
         v.setImageResource(icon);
+        v.setContentDescription(getString(description));
         v.setColorFilter(color);
         v.setPadding(dp(9), dp(9), dp(9), dp(9));
         v.setBackground(round(fill, dp(20), 0, 0));
@@ -258,21 +377,37 @@ public class GuideActivity extends ScreenActivity {
         return v;
     }
 
-    private View item(String s, boolean on) {
+    /** An item: a tap ticks it. In the widget in edit mode it has a trash button instead of its box. */
+    private View item(JSONObject it) {
+        String s = it.optString("text");
+        boolean on = it.optBoolean("check");
         LinearLayout l = new LinearLayout(this);
         l.setGravity(Gravity.CENTER_VERTICAL);
         l.setMinimumHeight(dp(44));
         ImageView b = new ImageView(this);
-        b.setPadding(dp(3), dp(3), dp(3), dp(3));
-        b.setBackground(on ? round(accent, dp(5), 0, 0) : round(0, dp(5), dp(2), soft));
-        if (on) {
-            b.setImageResource(R.drawable.ic_check);
-            b.setColorFilter(onAccent);
+        if (editing) {
+            b.setImageResource(R.drawable.ic_trash);
+            b.setColorFilter(ink);
+            b.setPadding(dp(7), dp(7), dp(7), dp(7));
+            b.setBackground(round(track, dp(10), 0, 0));
+            b.setContentDescription("삭제, " + s);
+            b.setOnClickListener(v -> apply("remove", it));
+            l.addView(press(b, 10), new LinearLayout.LayoutParams(dp(32), dp(32)));
+        } else {
+            b.setPadding(dp(3), dp(3), dp(3), dp(3));
+            b.setBackground(on ? round(accent, dp(5), 0, 0) : round(0, dp(5), dp(2), soft));
+            if (on) {
+                b.setImageResource(R.drawable.ic_check);
+                b.setColorFilter(onAccent);
+            }
+            l.addView(b, new LinearLayout.LayoutParams(dp(22), dp(22)));
+            l.setContentDescription(s + ", " + (on ? "체크됨" : "체크 안 됨"));
+            l.setOnClickListener(v -> apply("toggle", it));
+            press(l, 8);
         }
-        l.addView(b, new LinearLayout.LayoutParams(dp(22), dp(22)));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams p = weight();
         p.setMarginStart(dp(10));
-        l.addView(text(s, 15, ink, false), p);
+        l.addView(text(s, page == PAGES - 1 ? 16 : 15, ink, false), p);
         return l;
     }
 }

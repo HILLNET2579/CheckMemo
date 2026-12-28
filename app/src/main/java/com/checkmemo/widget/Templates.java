@@ -132,11 +132,12 @@ final class Templates {
         return id;
     }
 
-    /** The first document of a new user: the examples, in the place of the empty one, so that a new widget shows them too. */
-    static long start(JSONObject s, LocalDate today, long now) throws JSONException {
+    /** Puts the examples in the place of the empty document of a new user, so that a widget shows them. Leaves a used state alone. */
+    static boolean start(JSONObject s, LocalDate today, long now) throws JSONException {
+        if (!State.untouched(s)) return false;
         // addDoc() takes away a document that only stands in
-        if (State.untouched(s)) State.docs(s).getJSONObject(0).put("blank", true);
+        State.docs(s).getJSONObject(0).put("blank", true);
         JSONObject tour = tour();
-        return make(s, tour.getString("name"), tour, today, now);
+        return make(s, tour.getString("name"), tour, today, now) >= 0;
     }
 }

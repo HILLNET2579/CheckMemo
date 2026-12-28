@@ -1,6 +1,8 @@
 package com.checkmemo.widget;
 
 import android.app.AlertDialog;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.ColorDrawable;
@@ -18,6 +20,7 @@ import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.json.JSONObject;
 
@@ -88,6 +91,14 @@ abstract class ScreenActivity extends MemoActivity {
         int dark = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
         WindowInsetsController c = getWindow().getInsetsController();
         if (c != null) c.setSystemBarsAppearance(Palette.contrast(backdrop(), 0xFF000000) > Palette.contrast(backdrop(), 0xFFFFFFFF) ? dark : 0, dark);
+    }
+
+    /** Asks the home screen to add a widget. Returns whether it can; if not, tells how to do it by hand. */
+    boolean pin() {
+        AppWidgetManager mgr = getSystemService(AppWidgetManager.class);
+        if (mgr != null && mgr.isRequestPinAppWidgetSupported() && mgr.requestPinAppWidget(new ComponentName(this, MemoWidget.class), null, null)) return true;
+        Toast.makeText(this, "홈 화면을 길게 눌러 위젯 목록에서 추가하세요", Toast.LENGTH_LONG).show();
+        return false;
     }
 
     /** Keeps a document as a template under its name. One with that name is only replaced after a question. */

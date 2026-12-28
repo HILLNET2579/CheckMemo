@@ -39,7 +39,7 @@
 - `static long Templates.start(JSONObject s, LocalDate today, long now) throws JSONException`: 만든 문서의 id, 자리가 없으면 -1
 - `static boolean Store.guideSeen(Context ctx)`, `static void Store.setGuideSeen(Context ctx)`
 
-- [ ] **Step 1: 실패하는 테스트 쓰기**
+- [x] **Step 1: 실패하는 테스트 쓰기**
 
 `StateTest`:
 
@@ -96,23 +96,23 @@ public void theExamplesLeaveAMemoThatIsThere() throws Exception {
 }
 ```
 
-- [ ] **Step 2: 실패 확인**
+- [x] **Step 2: 실패 확인**
 
 Run: `./gradlew testDebugUnitTest --tests "*StateTest" --tests "*TemplatesTest"`
 Expected: `untouched`, `start`가 없어 컴파일 실패
 
-- [ ] **Step 3: 구현**
+- [x] **Step 3: 구현**
 
 - `State.untouched`: 문서가 하나이고, 그 문서의 `mod`가 0, `blank`가 아니며, 항목이 없다.
 - `Templates.start`: `untouched`이면 첫 문서에 `blank`를 `true`로 적은 뒤 `make(s, "기능 예시", …)`를 부른다. `addDoc`이 이미 빈 대역 문서를 치우므로 따로 지우지 않는다. 기본 제공 템플릿은 `all()`이 쓰는 것을 같은 클래스의 작은 함수로 꺼내 함께 쓴다.
 - `Store`: `memo` 설정 파일의 새 키 `guide_seen`(boolean, 기본 `false`).
 
-- [ ] **Step 4: 통과 확인**
+- [x] **Step 4: 통과 확인**
 
 Run: `./gradlew testDebugUnitTest`
 Expected: 모두 통과(기존 121개와 새 테스트 3개)
 
-- [ ] **Step 5: 커밋**: `Know a first run, and start with the examples`
+- [x] **Step 5: 커밋**: `Know a first run, and start with the examples`
 
 ---
 
@@ -127,7 +127,7 @@ Expected: 모두 통과(기존 121개와 새 테스트 3개)
 - Consumes: 작업 1의 네 함수
 - Produces: `class GuideActivity extends ScreenActivity`, `static final String EXTRA_AGAIN = "again"`, `static String swipeWords(boolean left, int action)`
 
-- [ ] **Step 1: 실패하는 테스트 쓰기** (`GuideTest`)
+- [x] **Step 1: 실패하는 테스트 쓰기** (`GuideTest`)
 
 ```java
 @Test
@@ -141,7 +141,7 @@ public void theGuideTellsWhatASwipeDoesNow() {
 
 Run: `./gradlew testDebugUnitTest --tests "*GuideTest"`. Expected: 컴파일 실패
 
-- [ ] **Step 2: `GuideActivity` 구현**
+- [x] **Step 2: `GuideActivity` 구현**
 
 - `show()`가 지금 장을 `setScreen(위, 내용, 아래)`로 만든다. 위는 오른쪽 끝의 *건너뛰기*, 아래는 고정된 영역이다: 3장의 *기능 예시로 시작*(`bigButton`), 그 밑 한 줄에 점과 *다음*/*그냥 시작*/*완료*(`button`).
 - 장 번호는 `onSaveInstanceState`로 지킨다. 장을 넘기면 스크롤은 맨 위로 간다. `ScreenActivity`의 `scroll`은 private이므로 `void toTop()`을 더한다.
@@ -154,19 +154,19 @@ Run: `./gradlew testDebugUnitTest --tests "*GuideTest"`. Expected: 컴파일 실
 - 그림 전체의 `contentDescription`은 *위젯 예시. 장보기 문서에 우유, 달걀, 빵이 있고 우유가 체크되어 있어요*이고 안쪽은 따로 읽히지 않는다. 점은 *3장 중 N장*으로 읽힌다.
 - 장 제목은 22 굵게이고 `setAccessibilityHeading(true)`, 설명은 16.
 
-- [ ] **Step 3: 여는 곳 두 군데**
+- [x] **Step 3: 여는 곳 두 군데**
 
 - `MainActivity.onCreate`: 저장된 상태가 `null`이고 `!Store.guideSeen(this) && State.untouched(Store.load(this))`이면 연다.
 - `MenuActivity.show`: *백업* 묶음 아래에 *도움말* 제목과 묶음, 그 안에 `entry("가이드 다시 보기", null, …)`. `EXTRA_AGAIN`을 `true`로 넘기고, 이때 3장에는 *완료*만 있다.
 
-- [ ] **Step 4: README**: *사용 방법*에 설정의 *가이드 다시 보기* 한 줄, *프로젝트 구성*에 `GuideActivity.java` 한 줄.
+- [x] **Step 4: README**: *사용 방법*에 설정의 *가이드 다시 보기* 한 줄, *프로젝트 구성*에 `GuideActivity.java` 한 줄.
 
-- [ ] **Step 5: 자동 확인**
+- [x] **Step 5: 자동 확인**
 
 Run: `./gradlew testDebugUnitTest assembleDebug lintDebug`
 Expected: `BUILD SUCCESSFUL`, 실패한 테스트 없음, 새 lint 경고 없음
 
-- [ ] **Step 6: 에뮬레이터 확인** (`-read-only`로 띄워 기존 가상 기기를 바꾸지 않는다)
+- [x] **Step 6: 에뮬레이터 확인** (`-read-only`로 띄워 기존 가상 기기를 바꾸지 않는다)
 
 | 할 일 | 보여야 하는 것 |
 |---|---|
@@ -178,4 +178,21 @@ Expected: `BUILD SUCCESSFUL`, 실패한 테스트 없음, 새 lint 경고 없음
 | 설정의 *가이드 다시 보기*, 밀기는 모두 *없음* | 3장에 순서 변경 줄과 *완료*만. 문서 수 그대로 |
 | 다크 모드, 글자 200%, 가로 화면에서 세 장 | 잘리거나 겹치지 않고 아래 버튼이 보임 |
 
-- [ ] **Step 7: 커밋**: `Guide the first run through three pages, and again from the settings`
+- [x] **Step 7: 커밋**: `Guide the first run through three pages, and again from the settings`
+
+---
+
+작업 3은 첫 구현 뒤에 정한 것이다. 위의 *기능 예시로 시작*, *그냥 시작*, 움직이지 않는 그림을 대신한다.
+
+### Task 3: 눌러 보는 예시와 위젯 추가로 끝내기
+
+**Files:** Create `GuideDemo.java`, `GuideDemoTest.java`. Modify `GuideActivity.java`, `ScreenActivity.java`, `MainActivity.java`, `Templates.java`, `TemplatesTest.java`.
+
+**Interfaces:**
+- `static boolean Templates.start(JSONObject s, LocalDate today, long now)`: 손대지 않은 상태에서만 예시를 넣는다
+- `GuideDemo`: 저장하지 않는 예시. `name()`, `items()`, `next()`, `add()`, `apply(op, id)`, `move(from, to)`
+- `boolean ScreenActivity.pin()`: 확인 창을 띄웠는지
+
+- [x] 테스트: 체크, 추가(6개까지), 삭제, 모두 지우면 다시 채움, 문서 바꾸기, 옮기기, 이미 메모가 있으면 `start`가 아무것도 바꾸지 않음
+- [x] 구현, `./gradlew testDebugUnitTest assembleDebug lintDebug`
+- [x] 에뮬레이터: 위젯 추가 후 홈 화면, 취소 후 첫 화면, 나중에 하기, 1~3장 눌러 보기, 3장 목록 위 밀기와 바깥 밀기, 다시 보기 뒤 실제 문서가 그대로, 다크 모드와 글자 200%
