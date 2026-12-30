@@ -1,9 +1,13 @@
 package com.checkmemo.widget;
 
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.util.StateSet;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -27,7 +31,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The input window of +, and of a row tap in edit mode.
+ * The input window of +, and of a tap on the words of an item.
  * Top: plain memo or checklist. For a checklist: the check style (default, the ready-made pair of words, custom),
  * and for custom the words shown when checked and unchecked, with the pairs that were saved.
  */
@@ -43,9 +47,14 @@ public class AddActivity extends MemoActivity {
 
     private TextView segMemo, segCheck, styleBox, styleBase, styleCustom, contentError;
     private LocalDate due;
-    private boolean autoDelete, low, advanced;
-    private TextView advancedToggle, dayRow, high, below;
-    private View dayMore;
+    private boolean autoDelete, low;
+    /** What was set when the calendar opened, for when it is cancelled. */
+    private LocalDate oldDue;
+    private boolean oldAuto;
+    /** The days of the month that is shown, each with its date as its tag. */
+    private final List<TextView> cells = new ArrayList<>();
+    private TextView dayRow, high, below;
+    private View placeSection;
     private CheckBox auto;
     private ScrollView form;
     /** What the window shows: the form, or the calendar in its place while a month is set. */
@@ -168,6 +177,8 @@ public class AddActivity extends MemoActivity {
         check.addView(label("체크 표시"), margins(0, 14, 0, 6));
         LinearLayout styles = new LinearLayout(this);
         styles.setOrientation(LinearLayout.HORIZONTAL);
+        // Lining up the words would make the row higher at some choices, and cut it off
+        styles.setBaselineAligned(false);
         styleBox = choice("기본 ☐/☑", 13);
         // A long pair breaks after the slash
         styleBase = choice(baseOn + "/\u200B" + baseOff, 13);
@@ -244,38 +255,37 @@ public class AddActivity extends MemoActivity {
             autoDelete = state.getBoolean("autoDelete");
             low = state.getBoolean("low");
             month = (YearMonth) state.getSerializable("month");
+            oldDue = (LocalDate) state.getSerializable("oldDue");
+            oldAuto = state.getBoolean("oldAuto");
         }
-        advanced = Store.advanced(this);
-        advancedToggle = button("", soft);
-        advancedToggle.setTextSize(14);
-        advancedToggle.setGravity(Gravity.CENTER_VERTICAL);
-        advancedToggle.setMinWidth(dp(44));
-        advancedToggle.setPadding(dp(8), 0, dp(8), 0);
-        advancedToggle.setOnClickListener(x -> {
-            advanced = !advanced;
-            Store.setAdvanced(this, advanced);
+        // Quiet words and not a box, so that it does not look like a second field to fill in
+        dayRow = button("", soft);
+        dayRow.setTextSize(14);
+        dayRow.setGravity(Gravity.CENTER_VERTICAL);
+        dayRow.setPadding(dp(8), 0, dp(8), 0);
+        dayRow.setOnClickListener(x -> {
+            oldDue = due;
+            oldAuto = autoDelete;
+            // Today is chosen at first, so that the deletion below the calendar can be set at once
+            if (due == null) due = LocalDate.now();
             refresh();
+            showCalendar(YearMonth.from(due));
         });
         // Only as wide as its words; they stay in line with the rest, and the touch shows a little around them
         LinearLayout.LayoutParams narrow = wrap();
         narrow.setMargins(-dp(8), dp(8), 0, 0);
         panel.setClipToPadding(false);
-        panel.addView(advancedToggle, narrow);
-        dayRow = choice("", 14);
-        dayRow.setMinHeight(dp(44));
-        dayRow.setGravity(Gravity.CENTER_VERTICAL);
-        dayRow.setPadding(dp(12), 0, dp(12), 0);
-        dayRow.setBackground(round(box, dp(10), dp(1), track));
-        dayRow.setOnClickListener(x -> showCalendar(YearMonth.from(due == null ? LocalDate.now() : due)));
-        panel.addView(dayRow, match());
+        panel.addView(dayRow, narrow);
 
-        // What can be set once there is a date
+        // Where the date stands; only shown once there is one
         LinearLayout more = new LinearLayout(this);
         more.setOrientation(LinearLayout.VERTICAL);
-        more.addView(label("날짜 자리"), margins(0, 14, 0, 6));
+        more.addView(label("날짜 자리"), margins(0, 6, 0, 6));
         LinearLayout places = new LinearLayout(this);
-        high = choice("", 14);
-        below = choice("", 14);
+        places.setBaselineAligned(false);
+        // As high as the check styles above
+        high = choice("", 13);
+        below = choice("", 13);
         for (TextView v : new TextView[]{high, below}) {
             v.setMaxLines(3);
             v.setOnClickListener(x -> { low = v == below; refresh(); });
@@ -284,6 +294,10 @@ public class AddActivity extends MemoActivity {
             places.addView(v, p);
         }
         more.addView(places, match());
+        placeSection = more;
+        panel.addView(more, match());
+
+        // Stands below the calendar
         auto = new CheckBox(this);
         auto.setText("목표일 다음 날 자동 삭제");
         auto.setTextColor(ink);
@@ -297,9 +311,6 @@ public class AddActivity extends MemoActivity {
             keepPast();
             refresh();
         });
-        more.addView(auto, margins(0, 10, 0, 0));
-        dayMore = more;
-        panel.addView(more, match());
 
         // cancel | add
         LinearLayout buttons = new LinearLayout(this);
@@ -317,7 +328,7 @@ public class AddActivity extends MemoActivity {
         ScrollView scroll = new ScrollView(this);
         form = scroll;
         scroll.addView(panel, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        // The scroll view cuts off what is outside it, so it is wider than the words by the room for the touch on 고급
+        // The scroll view cuts off what is outside it, so it is wider than the words by the room for the touch on the date
         panel.setPadding(dp(8), 0, dp(8), 0);
         window.setClipToPadding(false);
         LinearLayout.LayoutParams wide = margins(-8, 0, -8, 0);
@@ -330,11 +341,44 @@ public class AddActivity extends MemoActivity {
         if (month != null) showCalendar(month);
     }
 
+    @Override
+    RippleDrawable ripple(ColorStateList color, Drawable shape) {
+        return new Fill(noMotion() ? ColorStateList.valueOf(0) : color, shape);
+    }
+
+    /** The system draws a ripple only with the GPU, which this window does without (see the manifest). This fills the shape instead. */
+    private static final class Fill extends RippleDrawable {
+        private boolean pressed;
+
+        Fill(ColorStateList color, Drawable shape) {
+            super(color, null, shape);
+        }
+
+        @Override
+        public void setColor(ColorStateList color) {
+            super.setColor(color);
+            findDrawableByLayerId(android.R.id.mask).setTintList(color);
+        }
+
+        @Override
+        protected boolean onStateChange(int[] state) {
+            boolean was = pressed;
+            pressed = StateSet.stateSetMatches(new int[]{android.R.attr.state_enabled, android.R.attr.state_pressed}, state);
+            if (pressed != was) invalidateSelf();
+            return super.onStateChange(state) || pressed != was;
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            if (pressed) findDrawableByLayerId(android.R.id.mask).draw(canvas);
+        }
+    }
+
     // shortcut: only called while targetSdk is below 36, then an OnBackInvokedCallback has to take its place
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (month != null) showForm();
+        if (month != null) cancelCalendar();
         else super.onBackPressed();
     }
 
@@ -347,6 +391,8 @@ public class AddActivity extends MemoActivity {
         out.putBoolean("autoDelete", autoDelete);
         out.putBoolean("low", low);
         out.putSerializable("month", month);
+        out.putSerializable("oldDue", oldDue);
+        out.putBoolean("oldAuto", oldAuto);
         out.putBoolean("removing", removing);
         int[] places = new int[removed.size()];
         String[] gone = new String[removed.size()];
@@ -365,14 +411,14 @@ public class AddActivity extends MemoActivity {
         paintChoice(styleBase, style == STYLE_BASE, false);
         paintChoice(styleCustom, style == STYLE_CUSTOM, false);
         String day = due == null ? "" : left(due);
-        advancedToggle.setText((advanced ? "고급 ▴" : "고급 ▾") + (advanced || due == null ? "" : "   " + day));
-        dayRow.setText(due == null ? "날짜   설정 안 함  ›" : "날짜   " + due + " (" + day + ")" + "  ›");
-        dayRow.setVisibility(advanced ? View.VISIBLE : View.GONE);
-        dayMore.setVisibility(advanced && due != null ? View.VISIBLE : View.GONE);
+        String date = due == null ? "" : "날짜 " + DDay.label(due, LocalDate.now(), DDay.DATE) + " (" + day + ")" + (autoDelete ? " · 다음 날 삭제" : "");
+        dayRow.setText(due == null ? "＋ 날짜 추가" : date + "  ›");
+        dayRow.setContentDescription(due == null ? "날짜 추가" : date + ", 바꾸기");
+        placeSection.setVisibility(due == null ? View.GONE : View.VISIBLE);
         if (due != null) {
             // The box of a check item is before its words, so the days stand after them
-            high.setText((kind == KIND_CHECK ? "글자 뒤\n" : "글자 앞\n") + day);
-            below.setText("글자 아래\n" + DDay.label(due, LocalDate.now(), DDay.DATE));
+            high.setText((kind == KIND_CHECK ? "글자 뒤" : "글자 앞") + " (" + day + ")");
+            below.setText("글자 아래 (" + DDay.label(due, LocalDate.now(), DDay.DATE) + ")");
             paintChoice(high, !low, false);
             paintChoice(below, low, false);
         }
@@ -502,9 +548,30 @@ public class AddActivity extends MemoActivity {
 
     private void choose(LocalDate date) {
         due = date;
-        if (date == null) autoDelete = low = false;
         keepPast();
+        refresh();
+        paintDays();
+    }
+
+    private void clearDate() {
+        due = null;
+        autoDelete = low = false;
         showForm();
+    }
+
+    private void cancelCalendar() {
+        due = oldDue;
+        autoDelete = oldAuto;
+        showForm();
+    }
+
+    /** Marks the chosen day, and today. */
+    private void paintDays() {
+        for (TextView v : cells) {
+            boolean chosen = v.getTag().equals(due);
+            paintChoice(v, chosen, true);
+            if (!chosen && v.getTag().equals(LocalDate.now())) v.setBackground(round(ground, dp(9), dp(1), ink));
+        }
     }
 
     /** A memo whose date has passed would be deleted as soon as it is saved. */
@@ -537,6 +604,7 @@ public class AddActivity extends MemoActivity {
             week.addView(v, weight());
         }
         days.addView(week, margins(0, 4, 0, 4));
+        cells.clear();
         // Always six weeks, so that the arrows stay where they are
         for (int i = 0; i < 42; i++) {
             if (i % 7 == 0) days.addView(week = new LinearLayout(this), match());
@@ -544,9 +612,10 @@ public class AddActivity extends MemoActivity {
             boolean in = YearMonth.from(date).equals(month), now = date.equals(today);
             TextView v = choice(in ? String.valueOf(date.getDayOfMonth()) : "", 15);
             v.setPadding(0, 0, 0, 0);
-            paintChoice(v, in && date.equals(due), true);
+            paintChoice(v, false, true);
             if (in) {
-                if (now && !date.equals(due)) v.setBackground(round(ground, dp(9), dp(1), ink));
+                v.setTag(date);
+                cells.add(v);
                 v.setContentDescription((now ? "오늘, " : "") + DDay.label(date, today, DDay.DATE) + " " + date.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.KOREAN));
                 v.setOnClickListener(x -> choose(date));
             } else {
@@ -555,6 +624,10 @@ public class AddActivity extends MemoActivity {
             }
             week.addView(v, weight());
         }
+        paintDays();
+        // The same view again when the month is turned
+        if (auto.getParent() != null) ((ViewGroup) auto.getParent()).removeView(auto);
+        days.addView(auto, margins(8, 10, 8, 0));
         ScrollView scroll = new ScrollView(this);
         scroll.addView(days);
         LinearLayout.LayoutParams p = match();
@@ -562,13 +635,15 @@ public class AddActivity extends MemoActivity {
         all.addView(scroll, p);
 
         LinearLayout end = new LinearLayout(this);
-        TextView clear = button("날짜 지우기", soft), cancel = button("취소", soft);
-        clear.setVisibility(due == null ? View.INVISIBLE : View.VISIBLE);
-        clear.setOnClickListener(x -> choose(null));
-        cancel.setOnClickListener(x -> showForm());
+        TextView clear = button("날짜 지우기", soft), cancel = button("취소", soft), ok = button("완료", ink);
+        clear.setVisibility(oldDue == null ? View.INVISIBLE : View.VISIBLE);
+        clear.setOnClickListener(x -> clearDate());
+        cancel.setOnClickListener(x -> cancelCalendar());
+        ok.setOnClickListener(x -> showForm());
         end.addView(clear, wrap());
         end.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
         end.addView(cancel, wrap());
+        end.addView(ok, wrap());
         all.addView(end, margins(0, 10, 0, 0));
         return all;
     }

@@ -78,9 +78,9 @@ public class TemplatesTest {
         assertFalse(Templates.remove(l, all.get(0).getString("uid")));
         assertEquals(5, made(all.get(0)).length());
         JSONArray tour = made(all.get(1));
-        assertEquals("우산 (눌러서 상태를 바꿔요)", tour.getJSONObject(2).getString("text"));
+        assertEquals("우산 (왼쪽 상자를 눌러 상태를 바꿔요)", tour.getJSONObject(2).getString("text"));
         assertEquals("있음", tour.getJSONObject(2).getString("on"));
-        assertEquals("여행 숙소 (눌러서 상태를 바꿔요)", tour.getJSONObject(3).getString("text"));
+        assertEquals("여행 숙소 (왼쪽 상자를 눌러 상태를 바꿔요)", tour.getJSONObject(3).getString("text"));
         assertEquals("2027-01-02", tour.getJSONObject(4).getString("due"));
         assertFalse(tour.getJSONObject(4).has("in"));
         assertEquals(6, tour.length());

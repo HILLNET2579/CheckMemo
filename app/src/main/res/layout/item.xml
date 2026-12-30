@@ -1,77 +1,115 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/row"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="center_vertical"
+    android:baselineAligned="false"
     android:minHeight="44dp"
-    android:orientation="horizontal"
-    android:paddingTop="4dp"
-    android:paddingBottom="4dp">
+    android:orientation="horizontal">
 
-    <!-- Not in a frame of their own: a row that is used again kept the width of the one shown before -->
-    <ImageView
+    <!-- What ticks the item: as high as the row, with the space around the box.
+         A CheckBox, since the home screen changes it at once, without waiting for the app to start.
+         One zone for each mark: when both were in one, a row that is used again kept the width of the mark before -->
+    <CheckBox
         android:id="@+id/box"
-        android:layout_width="22dp"
-        android:layout_height="22dp"
-        android:layout_marginEnd="10dp"
-        android:background="@drawable/box_off_t0"
-        android:padding="3dp"
-        android:src="@drawable/ic_check"
-        android:tint="@color/t0_on_accent" />
+        android:layout_width="50dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/row_press"
+        android:button="@drawable/tick_box"
+        android:foreground="@drawable/tick_mark"
+        android:gravity="center_vertical"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:padding="0dp" />
 
-    <TextView
-        android:id="@+id/tag"
+    <FrameLayout
+        android:id="@+id/tag_zone"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="10dp"
-        android:background="@drawable/tag_off_t0"
-        android:gravity="center"
-        android:maxLines="1"
-        android:minHeight="26dp"
-        android:minWidth="44dp"
-        android:paddingStart="7dp"
-        android:paddingEnd="7dp"
-        android:textColor="@color/t0_ink"
-        android:textSize="12sp"
-        android:textStyle="bold"
-        android:visibility="gone" />
+        android:layout_height="match_parent"
+        android:paddingStart="18dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="4dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tag"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:background="@drawable/tag_off_t0"
+            android:gravity="center"
+            android:maxLines="1"
+            android:minHeight="26dp"
+            android:minWidth="44dp"
+            android:paddingStart="7dp"
+            android:paddingEnd="7dp"
+            android:textColor="@color/t0_ink"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </FrameLayout>
 
     <LinearLayout
+        android:id="@+id/words"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:layout_weight="1"
-        android:orientation="vertical">
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            tools:ignore="NestedWeights">
+
+            <TextView
+                android:id="@+id/text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textColor="@color/t0_ink"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/dday_below"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/t0_soft"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <!-- The same for a plain memo, where a tap on it shows the other form of the date -->
+            <TextView
+                android:id="@+id/dday_peek"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:minHeight="28dp"
+                android:textColor="@color/t0_soft"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <TextView
-            android:id="@+id/text"
-            android:layout_width="match_parent"
+            android:id="@+id/dday_right"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:textColor="@color/t0_ink"
-            android:textSize="15sp" />
-
-        <TextView
-            android:id="@+id/dday_below"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
+            android:layout_marginStart="10dp"
             android:maxLines="1"
             android:textColor="@color/t0_soft"
-            android:textSize="12sp"
+            android:textSize="15sp"
             android:textStyle="bold"
             android:visibility="gone" />
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/dday_right"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
-        android:maxLines="1"
-        android:textColor="@color/t0_soft"
-        android:textSize="15sp"
-        android:textStyle="bold"
-        android:visibility="gone" />
 </LinearLayout>

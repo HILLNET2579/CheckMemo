@@ -202,7 +202,19 @@ abstract class MemoActivity extends Activity {
 
     /** The rounded panel of a dialog window. */
     LinearLayout panel() {
-        LinearLayout p = new LinearLayout(this);
+        LinearLayout p = new LinearLayout(this) {
+            private final Rect seen = new Rect();
+
+            @Override
+            protected void onMeasure(int w, int h) {
+                // The system often still offers the height behind the keyboard, and the buttons at the bottom would be there
+                getWindowVisibleDisplayFrame(seen);
+                if (MeasureSpec.getMode(h) != MeasureSpec.UNSPECIFIED && MeasureSpec.getSize(h) > seen.height()) {
+                    h = MeasureSpec.makeMeasureSpec(seen.height(), MeasureSpec.AT_MOST);
+                }
+                super.onMeasure(w, h);
+            }
+        };
         p.setOrientation(LinearLayout.VERTICAL);
         p.setPadding(dp(20), dp(18), dp(20), dp(12));
         p.setBackground(round(ground, dp(20), 0, 0));

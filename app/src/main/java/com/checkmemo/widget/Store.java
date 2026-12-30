@@ -263,16 +263,6 @@ final class Store {
         prefs(ctx).edit().putBoolean("editButton", edit).putBoolean("deleteButton", delete).apply();
     }
 
-    // ---- whether the advanced part of the input window was left open ----
-
-    static boolean advanced(Context ctx) {
-        return prefs(ctx).getBoolean("advanced", false);
-    }
-
-    static void setAdvanced(Context ctx, boolean open) {
-        prefs(ctx).edit().putBoolean("advanced", open).apply();
-    }
-
     // ---- the choice that the input window opens with next time ----
 
     static int lastKind(Context ctx) {

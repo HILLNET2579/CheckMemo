@@ -51,21 +51,19 @@ public class MemoWidget extends AppWidgetProvider {
     @Override
     public void onReceive(Context ctx, Intent intent) {
         if (ACTION_OP.equals(intent.getAction())) {
-            String op = intent.getStringExtra(EXTRA_OP);
-            if (op == null) return;
-            if (op.equals("peek")) {
-                peek(ctx.getApplicationContext(), intent.getIntExtra(EXTRA_WIDGET, 0), intent.getLongExtra(EXTRA_ID, 0));
+            if (!"edit_item".equals(intent.getStringExtra(EXTRA_OP))) {
+                run(ctx, intent);
                 return;
             }
-            if (op.equals("edit_mode")) {
-                Store.toggleWidgetEdit(ctx, intent.getIntExtra(EXTRA_WIDGET, 0));
-            } else if (op.equals("fold")) {
-                Store.toggleWidgetOpen(ctx, intent.getIntExtra(EXTRA_WIDGET, 0));
-            } else {
-                long doc = intent.getLongExtra(EXTRA_DOC, -1), id = intent.getLongExtra(EXTRA_ID, 0);
-                Store.edit(ctx, s -> State.apply(s, doc, op, id, System.currentTimeMillis()));
-            }
-            updateAll(ctx);
+            // Not at once: while the app is still starting for this tap, Android may not let it open a window
+            PendingResult wait = goAsync();
+            MAIN.post(() -> {
+                try {
+                    run(ctx, intent);
+                } finally {
+                    wait.finish();
+                }
+            });
             return;
         }
         String action = intent.getAction();
@@ -74,6 +72,35 @@ public class MemoWidget extends AppWidgetProvider {
             return;
         }
         super.onReceive(ctx, intent);
+    }
+
+    /** Does what a tap asks for. Without an EXTRA_OP it does nothing. */
+    static void run(Context ctx, Intent intent) {
+        String op = intent.getStringExtra(EXTRA_OP);
+        if (op == null) return;
+        int widget = intent.getIntExtra(EXTRA_WIDGET, 0);
+        long doc = intent.getLongExtra(EXTRA_DOC, -1), id = intent.getLongExtra(EXTRA_ID, 0);
+        switch (op) {
+            case "peek":
+                peek(ctx.getApplicationContext(), widget, id);
+                return;
+            case "edit_item":
+                ctx.startActivity(new Intent(ctx, AddActivity.class)
+                        .putExtra(AddActivity.EXTRA_EDIT_ID, id)
+                        .putExtra(EXTRA_DOC, doc)
+                        .putExtra(EXTRA_WIDGET, widget)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+                return;
+            case "edit_mode":
+                Store.toggleWidgetEdit(ctx, widget);
+                break;
+            case "fold":
+                Store.toggleWidgetOpen(ctx, widget);
+                break;
+            default:
+                Store.edit(ctx, s -> State.apply(s, doc, op, id, System.currentTimeMillis()));
+        }
+        updateAll(ctx);
     }
 
     private static final Peek PEEK = new Peek();
@@ -152,7 +179,7 @@ public class MemoWidget extends AppWidgetProvider {
         t.color(v, R.id.title, "setTextColor", Th.INK);
         t.color(v, R.id.empty, "setTextColor", Th.SOFT);
 
-        // the empty places open the app; a plain memo does not answer to a tap
+        // the empty places open the app; not the rows
         v.setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(ctx, 0, app(ctx),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
 
@@ -206,16 +233,14 @@ public class MemoWidget extends AppWidgetProvider {
         v.setRemoteAdapter(R.id.list, rows.build());
         v.setEmptyView(R.id.list, R.id.empty);
 
-        // Row taps: in edit mode they go through ActionActivity, which can also open the input window
-        PendingIntent template;
-        if (edit) {
-            Intent a = intent(ctx, ActionActivity.class, "row", widgetId, docId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            template = PendingIntent.getActivity(ctx, 0, a, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
-        } else {
-            Intent b = intent(ctx, MemoWidget.class, "row", widgetId, docId).setAction(ACTION_OP);
-            template = PendingIntent.getBroadcast(ctx, 0, b, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
-        }
-        v.setPendingIntentTemplate(R.id.list, template);
+        // All rows share one intent. In edit mode it is a window, which can always open the input window.
+        // Otherwise a broadcast: through a window, quick ticks get lost while the phone is busy
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE;
+        v.setPendingIntentTemplate(R.id.list, edit
+                ? PendingIntent.getActivity(ctx, 0, intent(ctx, ActionActivity.class, "row", widgetId, docId)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION), flags)
+                : PendingIntent.getBroadcast(ctx, 0, intent(ctx, MemoWidget.class, "row", widgetId, docId).setAction(ACTION_OP)
+                        .addFlags(Intent.FLAG_RECEIVER_FOREGROUND), flags));
         return v;
     }
 
@@ -252,54 +277,60 @@ public class MemoWidget extends AppWidgetProvider {
         r.setTextViewText(R.id.text, text);
         size(r, R.id.text, TEXT[size]);
         size(r, R.id.dday_right, TEXT[size]);
-        size(r, R.id.dday_below, TAG[size]);
         size(r, R.id.tag, TAG[size]);
         r.setInt(R.id.row, "setMinimumHeight", px(ctx, ROW[size]));
         LocalDate due = DDay.due(it), today = LocalDate.now();
         String dday = due == null ? "" : DDay.label(due, today, DDay.style(DDay.low(it), day, peeked));
         // A check item has it in faint words at the end, a plain memo in a box before the words. Or it is below them
         boolean check = State.isCheck(it), now = today.equals(due), below = due != null && DDay.low(it);
-        r.setViewVisibility(R.id.dday_below, below ? View.VISIBLE : View.GONE);
-        r.setTextViewText(R.id.dday_below, dday);
-        t.color(r, R.id.dday_below, "setTextColor", now ? Th.INK : Th.SOFT);
+        for (int low : new int[]{R.id.dday_below, R.id.dday_peek}) {
+            r.setViewVisibility(low, below && check == (low == R.id.dday_below) ? View.VISIBLE : View.GONE);
+            r.setTextViewText(low, dday);
+            size(r, low, TAG[size]);
+            t.color(r, low, "setTextColor", now ? Th.INK : Th.SOFT);
+        }
         r.setViewVisibility(R.id.dday_right, due != null && !below && check ? View.VISIBLE : View.GONE);
         r.setTextViewText(R.id.dday_right, dday);
         t.color(r, R.id.dday_right, "setTextColor", Th.SOFT);
-        // Only a check item answers to a tap, and a plain memo with a date
-        boolean peeks = !check && due != null, box = peeks && !below;
-        r.setInt(R.id.row, "setBackgroundResource", check || peeks ? press : 0);
+        // The mark ticks a check item, the date of a plain memo changes for a moment, and the words open the input window.
+        // All of them are always set: the view may have shown another item before, and would still answer for that one
+        long id = it.optLong("id");
+        boolean peeks = !check && due != null, tag = check ? State.word(it, it.optBoolean("check")) != null : peeks && !below;
+        boolean box = check && !tag;
+        r.setViewVisibility(R.id.box, box ? View.VISIBLE : View.GONE);
+        r.setViewVisibility(R.id.tag_zone, tag ? View.VISIBLE : View.GONE);
+        r.setInt(R.id.box, "setBackgroundResource", press);
+        r.setCompoundButtonChecked(R.id.box, it.optBoolean("check"));
+        r.setOnCheckedChangeResponse(R.id.box, RemoteViews.RemoteResponse.fromFillInIntent(fill("toggle", id)));
+        r.setContentDescription(R.id.box, text);
+        t.tick(r, R.id.box);
+        r.setInt(R.id.tag_zone, "setBackgroundResource", press);
+        r.setOnClickFillInIntent(R.id.tag_zone, fill(check ? "toggle" : "peek", id));
+        r.setInt(R.id.words, "setBackgroundResource", press);
+        r.setViewPadding(R.id.words, box || tag ? 0 : px(ctx, 18), px(ctx, 4), 0, px(ctx, 4));
+        r.setOnClickFillInIntent(R.id.words, fill("edit_item", id));
+        r.setContentDescription(R.id.words, "수정, " + text + (check && due != null ? ", " + dday : ""));
+        r.setInt(R.id.dday_peek, "setBackgroundResource", press);
+        r.setOnClickFillInIntent(R.id.dday_peek, fill("peek", id));
+        r.setContentDescription(R.id.dday_peek, text + ", " + dday);
         if (!check) {
-            r.setViewVisibility(R.id.box, View.GONE);
-            r.setViewVisibility(R.id.tag, box ? View.VISIBLE : View.GONE);
             r.setTextViewText(R.id.tag, dday);
             t.background(r, R.id.tag, now ? Th.TAG_ON : Th.TAG_OFF, now ? Th.ACCENT : Th.TRACK);
             t.color(r, R.id.tag, "setTextColor", now ? Th.ON_ACCENT : Th.INK);
             t.color(r, R.id.text, "setTextColor", Th.INK);
-            // The view may have shown a check item before, and would still tick it
-            r.setOnClickFillInIntent(R.id.row, peeks ? fill("peek", it.optLong("id")) : new Intent());
-            r.setContentDescription(R.id.row, text + (due == null ? "" : ", " + dday));
+            r.setContentDescription(R.id.tag_zone, text + ", " + dday);
             return r;
         }
         boolean on = it.optBoolean("check");
         if (on && strike) r.setTextViewText(R.id.text, struck(text));
         String word = State.word(it, on);
-        if (word == null) {
-            r.setViewVisibility(R.id.box, View.VISIBLE);
-            r.setViewVisibility(R.id.tag, View.GONE);
-            t.background(r, R.id.box, on ? Th.BOX_ON : Th.BOX_OFF, on ? Th.ACCENT : Th.SOFT);
-            r.setInt(R.id.box, "setImageAlpha", on ? 255 : 0);
-            t.color(r, R.id.box, "setColorFilter", Th.ON_ACCENT);
-        } else {
-            r.setViewVisibility(R.id.box, View.GONE);
-            r.setViewVisibility(R.id.tag, View.VISIBLE);
+        if (word != null) {
             r.setTextViewText(R.id.tag, word);
             t.background(r, R.id.tag, on ? Th.TAG_ON : Th.TAG_OFF, on ? Th.ACCENT : Th.TRACK);
             t.color(r, R.id.tag, "setTextColor", on ? Th.ON_ACCENT : Th.INK);
         }
         t.color(r, R.id.text, "setTextColor", on ? Th.SOFT : Th.INK);
-        String state = word != null ? word : (on ? "체크됨" : "체크 안 됨");
-        r.setContentDescription(R.id.row, text + ", " + state + (due == null ? "" : ", " + dday));
-        r.setOnClickFillInIntent(R.id.row, fill("toggle", it.optLong("id")));
+        if (word != null) r.setContentDescription(R.id.tag_zone, text + ", " + word);
         return r;
     }
 
@@ -317,7 +348,7 @@ public class MemoWidget extends AppWidgetProvider {
             t.color(r, c, "setColorFilter", Th.INK);
         }
         r.setContentDescription(R.id.del, "삭제, " + text);
-        r.setContentDescription(R.id.words, "고치기, " + text);
+        r.setContentDescription(R.id.words, "수정, " + text);
         r.setContentDescription(R.id.up, "위로, " + text);
         r.setContentDescription(R.id.down, "아래로, " + text);
         r.setOnClickFillInIntent(R.id.del, fill("remove", id));

@@ -10,6 +10,7 @@ import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewConfiguration;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -177,9 +178,9 @@ public class GuideActivity extends ScreenActivity {
 
     private void first() {
         example(widget(false));
-        content.addView(text("항목을 눌러 보세요", 14, soft, true), margins(18, 8, 0, 0));
+        content.addView(text("상자와 글자를 눌러 보세요", 14, soft, true), margins(18, 8, 0, 0));
         heading("홈 화면에서 바로 체크하세요");
-        content.addView(text("앱을 열지 않아도 위젯에서 항목을 누르면 체크돼요.", 16, soft, false), margins(0, 8, 0, 0));
+        content.addView(text("앱을 열지 않아도 돼요. 상자를 누르면 체크, 글자를 누르면 수정할 수 있어요.", 16, soft, false), margins(0, 8, 0, 0));
     }
 
     private void second() {
@@ -187,7 +188,7 @@ public class GuideActivity extends ScreenActivity {
         heading("위젯에서 모두 가능해요");
         parts[0] = line(badge(1), "제목: 다른 문서로 바꾸거나 새로 만들어요");
         parts[1] = line(badge(2), "＋: 메모나 체크 항목을 추가해요");
-        parts[2] = line(badge(3), "연필: 수정, 삭제, 되돌리기와 위젯 설정이 있어요");
+        parts[2] = line(badge(3), "연필: 삭제, 순서 바꾸기, 되돌리기와 위젯 설정이 있어요");
     }
 
     private void third() {
@@ -285,11 +286,12 @@ public class GuideActivity extends ScreenActivity {
         refresh();
     }
 
-    /** The widget, to try. all: every part works and has its number; otherwise only the items can be ticked. */
+    /** The widget, to try. all: every part works and has its number; otherwise only the items work. */
     private View widget(boolean all) {
         LinearLayout w = column();
         w.setBackground(round(ground, dp(20), dp(1), track));
-        w.setPadding(dp(18), dp(14), dp(14), dp(14));
+        // The items have the space at the start in them, so that a tick reaches to the edge
+        w.setPadding(0, dp(14), dp(14), dp(14));
         LinearLayout top = new LinearLayout(this);
         TextView title = press(text(demo.name() + " ▾", 17, ink, true), 8);
         title.setGravity(Gravity.CENTER_VERTICAL);
@@ -302,7 +304,8 @@ public class GuideActivity extends ScreenActivity {
         p.setMarginStart(dp(8));
         View edit = disc(editing ? R.drawable.ic_check : R.drawable.ic_edit, editing ? R.string.done : R.string.edit, editing ? accent : track, editing ? onAccent : ink);
         top.addView(numbered(edit, all ? 3 : 0, Gravity.CENTER_HORIZONTAL), p);
-        w.addView(top, match());
+        w.addView(top, margins(0, 0, 0, 0));
+        ((LinearLayout.LayoutParams) top.getLayoutParams()).setMarginStart(dp(18));
         if (all) {
             title.setOnClickListener(v -> tap(1, demo::next));
             add.setOnClickListener(v -> tap(2, demo::add));
@@ -351,7 +354,7 @@ public class GuideActivity extends ScreenActivity {
     }
 
     private void edited() {
-        toast("문서에서는 '항목 수정' 창이 열려요");
+        toast((page == PAGES - 1 ? "문서" : "홈 화면") + "에서는 '항목 수정' 창이 열려요");
     }
 
     private void apply(String op, JSONObject it) {
@@ -382,14 +385,19 @@ public class GuideActivity extends ScreenActivity {
         return v;
     }
 
-    /** An item: a tap ticks it. In the widget in edit mode it has a trash button instead of its box, and buttons to move it. */
+    /** An item: its box ticks it and its words change it, as in the widget and in a document. In the widget in edit mode it has a trash button instead of its box, and buttons to move it. */
     private View item(JSONObject it) {
         String s = it.optString("text");
         boolean on = it.optBoolean("check");
         LinearLayout l = new LinearLayout(this);
+        boolean widget = page < PAGES - 1;
         l.setGravity(Gravity.CENTER_VERTICAL);
         l.setMinimumHeight(dp(44));
+        TextView words = text(s, widget ? 15 : 16, ink, false);
+        LinearLayout.LayoutParams p = weight();
         if (editing) {
+            l.setPadding(dp(18), 0, 0, 0);
+            p.setMarginStart(dp(10));
             l.addView(control(R.drawable.ic_trash, "삭제, " + s, "remove", it, true));
         } else {
             ImageView b = new ImageView(this);
@@ -399,14 +407,23 @@ public class GuideActivity extends ScreenActivity {
                 b.setImageResource(R.drawable.ic_check);
                 b.setColorFilter(onAccent);
             }
-            l.addView(b, new LinearLayout.LayoutParams(dp(22), dp(22)));
-            l.setContentDescription(s + ", " + (on ? "체크됨" : "체크 안 됨"));
-            l.setOnClickListener(v -> apply("toggle", it));
-            press(l, 8);
+            // As high as the item, with the space around the box
+            FrameLayout tick = press(new FrameLayout(this), 8);
+            tick.setPadding(dp(widget ? 18 : 12), 0, dp(10), 0);
+            tick.addView(b, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER_VERTICAL));
+            tick.setContentDescription(s + ", " + (on ? "체크됨" : "체크 안 됨"));
+            tick.setOnClickListener(v -> apply("toggle", it));
+            l.addView(tick, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            press(words, 8);
+            words.setGravity(Gravity.CENTER_VERTICAL);
+            words.setMinHeight(dp(44));
+            words.setContentDescription("수정, " + s);
+            words.setOnClickListener(v -> {
+                if (widget) edited();
+                else toast("문서에서는 글자를 그 자리에서 고칠 수 있어요");
+            });
         }
-        LinearLayout.LayoutParams p = weight();
-        p.setMarginStart(dp(10));
-        l.addView(text(s, page == PAGES - 1 ? 16 : 15, ink, false), p);
+        l.addView(words, p);
         if (editing) {
             JSONArray items = demo.items();
             l.addView(control(R.drawable.ic_up, "위로, " + s, "up", it, it != items.opt(0)));

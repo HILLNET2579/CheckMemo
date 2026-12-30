@@ -37,10 +37,12 @@
             android:exported="false"
             android:theme="@style/MemoDialog" />
 
+        <!-- Drawn without the GPU: getting that ready took a third of a second when a tap on the widget starts the app -->
         <activity
             android:name=".AddActivity"
             android:exported="false"
             android:excludeFromRecents="true"
+            android:hardwareAccelerated="false"
             android:taskAffinity=""
             android:theme="@style/MemoDialog"
             android:windowSoftInputMode="stateVisible|adjustResize" />
@@ -91,7 +93,7 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:taskAffinity=""
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+            android:theme="@android:style/Theme.NoDisplay" />
 
         <receiver
             android:name=".MemoWidget"

@@ -22,6 +22,9 @@ android {
         }
     }
 
+    // The fonts are read each time the app starts, and unpacking them held up the first window
+    androidResources { noCompress 'otf' }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

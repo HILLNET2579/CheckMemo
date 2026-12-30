@@ -35,10 +35,10 @@ final class Templates {
 
     private static JSONObject tour() throws JSONException {
         return of(TOUR, "기능 예시", new JSONArray()
-                .put(State.fields("연필을 누르면 항목을 고치거나 지울 수 있어요", false, null, null))
-                .put(State.fields("눌러서 체크해 보세요", true, null, null))
-                .put(State.fields("우산 (눌러서 상태를 바꿔요)", true, "있음", "없음"))
-                .put(State.fields("여행 숙소 (눌러서 상태를 바꿔요)", true, "확정", "미정"))
+                .put(State.fields("글자를 누르면 수정하고, 위젯의 연필을 누르면 지우거나 옮길 수 있어요", false, null, null))
+                .put(State.fields("상자를 눌러서 체크해 보세요", true, null, null))
+                .put(State.fields("우산 (왼쪽 상자를 눌러 상태를 바꿔요)", true, "있음", "없음"))
+                .put(State.fields("여행 숙소 (왼쪽 상자를 눌러 상태를 바꿔요)", true, "확정", "미정"))
                 .put(State.fields("날짜를 넣으면 이렇게 보여요", true, null, null).put("in", 3))
                 .put(State.fields("일반 메모에도 날짜를 넣을 수 있어요", false, null, null).put("in", 7)));
     }

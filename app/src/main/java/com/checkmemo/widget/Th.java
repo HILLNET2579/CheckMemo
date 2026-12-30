@@ -49,6 +49,17 @@ final class Th {
         v.setColorStateList(viewId, "setBackgroundTintList", custom != null ? ColorStateList.valueOf(pick(role)) : (ColorStateList) null);
     }
 
+    /** Sets the colors of a CheckBox with tick_box and tick_mark for both of its states. */
+    void tick(RemoteViews v, int viewId) {
+        if (custom != null) {
+            v.setColorStateList(viewId, "setButtonTintList", new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{custom.accent, custom.soft}));
+            v.setColorStateList(viewId, "setForegroundTintList", ColorStateList.valueOf(custom.onAccent));
+        } else {
+            v.setColorStateList(viewId, "setButtonTintList", TICK[t]);
+            v.setColorStateList(viewId, "setForegroundTintList", ON_ACCENT[t]);
+        }
+    }
+
     private int pick(int[] role) {
         if (role == GROUND) return custom.ground;
         if (role == INK) return custom.ink;
@@ -66,8 +77,7 @@ final class Th {
     static final int[] DISC_TRK = {R.drawable.disc_trk_t0, R.drawable.disc_trk_t1, R.drawable.disc_trk_t2, R.drawable.disc_trk_t3};
     static final int[] TAG_ON = {R.drawable.tag_on_t0, R.drawable.tag_on_t1, R.drawable.tag_on_t2, R.drawable.tag_on_t3};
     static final int[] TAG_OFF = {R.drawable.tag_off_t0, R.drawable.tag_off_t1, R.drawable.tag_off_t2, R.drawable.tag_off_t3};
-    static final int[] BOX_ON = {R.drawable.box_on_t0, R.drawable.box_on_t1, R.drawable.box_on_t2, R.drawable.box_on_t3};
-    static final int[] BOX_OFF = {R.drawable.box_off_t0, R.drawable.box_off_t1, R.drawable.box_off_t2, R.drawable.box_off_t3};
+    private static final int[] TICK = {R.color.tick_t0, R.color.tick_t1, R.color.tick_t2, R.color.tick_t3};
     static final int[] CTL = {R.drawable.ctl_t0, R.drawable.ctl_t1, R.drawable.ctl_t2, R.drawable.ctl_t3};
 
     static final int[] GROUND = {R.color.t0_ground, R.color.t1_ground, R.color.t2_ground, R.color.t3_ground};

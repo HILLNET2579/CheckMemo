@@ -6,5 +6,7 @@
     android:background="@drawable/row_press"
     android:gravity="center_vertical"
     android:minHeight="44dp"
+    android:paddingStart="18dp"
+    android:paddingEnd="0dp"
     android:textColor="@color/t0_soft"
     android:textSize="15sp" />
