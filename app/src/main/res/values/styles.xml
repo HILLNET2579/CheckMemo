@@ -9,6 +9,23 @@
         <item name="android:backgroundDimEnabled">true</item>
     </style>
 
+    <!-- A check word in the widget: see tag_check -->
+    <style name="TagCheck">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:background">@drawable/tag_pill_press</item>
+        <item name="android:button">@null</item>
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:minWidth">72dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:paddingStart">25dp</item>
+        <item name="android:paddingEnd">17dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
     <!-- The rounded menus of the app -->
     <style name="MemoPopup">
         <item name="android:windowEnterAnimation">@anim/popup_in</item>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The box behind a check word, within all that can be touched. Two of them, so that it is as high as the higher one: 26dp, or more with a large font -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:end="10dp" android:gravity="center_vertical|fill_horizontal" android:height="26dp" android:start="18dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="9dp" />
+            <solid android:color="#FFFFFFFF" />
+        </shape>
+    </item>
+    <item android:end="10dp" android:gravity="center_vertical|fill_horizontal" android:height="20sp" android:start="18dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="9dp" />
+            <solid android:color="#FFFFFFFF" />
+        </shape>
+    </item>
+</layer-list>

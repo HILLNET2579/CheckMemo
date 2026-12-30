@@ -50,6 +50,8 @@
             android:textStyle="bold" />
     </FrameLayout>
 
+    <include layout="@layout/tag_check" />
+
     <LinearLayout
         android:id="@+id/words"
         android:layout_width="0dp"

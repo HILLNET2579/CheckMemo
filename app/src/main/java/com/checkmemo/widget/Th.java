@@ -2,6 +2,12 @@ package com.checkmemo.widget;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.LineHeightSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.TextAppearanceSpan;
 import android.widget.RemoteViews;
 
 import org.json.JSONObject;
@@ -52,12 +58,40 @@ final class Th {
     /** Sets the colors of a CheckBox with tick_box and tick_mark for both of its states. */
     void tick(RemoteViews v, int viewId) {
         if (custom != null) {
-            v.setColorStateList(viewId, "setButtonTintList", new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{custom.accent, custom.soft}));
+            v.setColorStateList(viewId, "setButtonTintList", checked(custom.accent, custom.soft));
             v.setColorStateList(viewId, "setForegroundTintList", ColorStateList.valueOf(custom.onAccent));
         } else {
             v.setColorStateList(viewId, "setButtonTintList", TICK[t]);
             v.setColorStateList(viewId, "setForegroundTintList", ON_ACCENT[t]);
         }
+    }
+
+    /** Sets the words of a tag_check, and the colors for both of its states. */
+    void words(Context ctx, RemoteViews v, int viewId, boolean night, String on, String off) {
+        Configuration c = new Configuration(ctx.getResources().getConfiguration());
+        c.uiMode = c.uiMode & ~Configuration.UI_MODE_NIGHT_MASK | (night ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
+        Context in = ctx.createConfigurationContext(c);
+        v.setTextViewText(viewId, both(on, off, color(in, ON_ACCENT), color(in, INK)));
+        if (custom != null) v.setColorStateList(viewId, "setBackgroundTintList", checked(custom.accent, custom.track));
+        else v.setColorStateList(viewId, "setBackgroundTintList", PILL[t]);
+    }
+
+    private static ColorStateList checked(int on, int off) {
+        return new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{on, off});
+    }
+
+    /**
+     * Two words in the same place, of which the state shows one: the home screen changes them by itself, before the app has started.
+     * Each stands on a line that takes no height. The empty line above moves them down to where a single line would stand.
+     */
+    private static CharSequence both(String on, String off, int onColor, int offColor) {
+        SpannableString s = new SpannableString("\n" + on + "\n" + off);
+        int two = on.length() + 2;
+        s.setSpan(new RelativeSizeSpan(0.68f), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        s.setSpan(new LineHeightSpan.Standard(1), 1, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        s.setSpan(new TextAppearanceSpan(null, 0, 0, checked(onColor, 0), null), 1, two, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        s.setSpan(new TextAppearanceSpan(null, 0, 0, checked(0, offColor), null), two, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return s;
     }
 
     private int pick(int[] role) {
@@ -78,6 +112,7 @@ final class Th {
     static final int[] TAG_ON = {R.drawable.tag_on_t0, R.drawable.tag_on_t1, R.drawable.tag_on_t2, R.drawable.tag_on_t3};
     static final int[] TAG_OFF = {R.drawable.tag_off_t0, R.drawable.tag_off_t1, R.drawable.tag_off_t2, R.drawable.tag_off_t3};
     private static final int[] TICK = {R.color.tick_t0, R.color.tick_t1, R.color.tick_t2, R.color.tick_t3};
+    private static final int[] PILL = {R.color.pill_t0, R.color.pill_t1, R.color.pill_t2, R.color.pill_t3};
     static final int[] CTL = {R.drawable.ctl_t0, R.drawable.ctl_t1, R.drawable.ctl_t2, R.drawable.ctl_t3};
 
     static final int[] GROUND = {R.color.t0_ground, R.color.t1_ground, R.color.t2_ground, R.color.t3_ground};

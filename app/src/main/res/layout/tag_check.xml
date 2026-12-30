@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The two words of a check item. The colors within a text cannot follow the night by themselves, so the one in layout-night has its own id -->
+<CheckBox xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/tag_day"
+    style="@style/TagCheck"
+    tools:ignore="InconsistentLayout" />

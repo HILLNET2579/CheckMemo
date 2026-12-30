@@ -297,8 +297,20 @@ public class MemoWidget extends AppWidgetProvider {
         long id = it.optLong("id");
         boolean peeks = !check && due != null, tag = check ? State.word(it, it.optBoolean("check")) != null : peeks && !below;
         boolean box = check && !tag;
+        // With a word for both states, the home screen changes them by itself
+        String onWord = State.word(it, true), offWord = State.word(it, false);
+        boolean pair = check && onWord != null && offWord != null;
+        for (int view : new int[]{R.id.tag_day, R.id.tag_night}) {
+            r.setViewVisibility(view, pair ? View.VISIBLE : View.GONE);
+            r.setInt(view, "setBackgroundResource", press == 0 ? R.drawable.tag_pill : R.drawable.tag_pill_press);
+            r.setCompoundButtonChecked(view, it.optBoolean("check"));
+            r.setOnCheckedChangeResponse(view, RemoteViews.RemoteResponse.fromFillInIntent(fill("toggle", id)));
+            size(r, view, TAG[size]);
+            if (pair) t.words(ctx, r, view, view == R.id.tag_night, onWord, offWord);
+            r.setContentDescription(view, text + ", " + onWord + "/" + offWord);
+        }
         r.setViewVisibility(R.id.box, box ? View.VISIBLE : View.GONE);
-        r.setViewVisibility(R.id.tag_zone, tag ? View.VISIBLE : View.GONE);
+        r.setViewVisibility(R.id.tag_zone, tag && !pair ? View.VISIBLE : View.GONE);
         r.setInt(R.id.box, "setBackgroundResource", press);
         r.setCompoundButtonChecked(R.id.box, it.optBoolean("check"));
         r.setOnCheckedChangeResponse(R.id.box, RemoteViews.RemoteResponse.fromFillInIntent(fill("toggle", id)));
