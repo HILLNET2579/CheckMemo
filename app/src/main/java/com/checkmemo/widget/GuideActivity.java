@@ -188,7 +188,7 @@ public class GuideActivity extends ScreenActivity {
         heading("위젯에서 모두 가능해요");
         parts[0] = line(badge(1), "제목: 다른 문서로 바꾸거나 새로 만들어요");
         parts[1] = line(badge(2), "＋: 메모나 체크 항목을 추가해요");
-        parts[2] = line(badge(3), "연필: 삭제, 순서 바꾸기, 되돌리기와 위젯 설정이 있어요");
+        parts[2] = line(badge(3), "편집: 삭제, 순서 바꾸기, 되돌리기와 위젯 설정이 있어요");
     }
 
     private void third() {
@@ -302,7 +302,7 @@ public class GuideActivity extends ScreenActivity {
         top.addView(numbered(add, all ? 2 : 0, Gravity.CENTER_HORIZONTAL), wrap());
         LinearLayout.LayoutParams p = wrap();
         p.setMarginStart(dp(8));
-        View edit = disc(editing ? R.drawable.ic_check : R.drawable.ic_edit, editing ? R.string.done : R.string.edit, editing ? accent : track, editing ? onAccent : ink);
+        View edit = disc(editing ? R.drawable.ic_check : R.drawable.ic_tune, editing ? R.string.done : R.string.edit, editing ? accent : track, editing ? onAccent : ink);
         top.addView(numbered(edit, all ? 3 : 0, Gravity.CENTER_HORIZONTAL), p);
         w.addView(top, margins(0, 0, 0, 0));
         ((LinearLayout.LayoutParams) top.getLayoutParams()).setMarginStart(dp(18));

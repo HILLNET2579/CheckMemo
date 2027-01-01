@@ -193,14 +193,18 @@ final class Looks {
         return new JSONObject().put("on", cut(on, WORD_MAX)).put("off", cut(off, WORD_MAX));
     }
 
-    private static boolean known(JSONObject l, JSONObject pair) {
-        String on = pair.optString("on"), off = pair.optString("off");
+    static boolean saved(JSONObject l, String on, String off) {
         for (int i = 0; i < words(l).length(); i++) {
             JSONObject p = words(l).optJSONObject(i);
             if (p != null && p.optString("on").equals(on) && p.optString("off").equals(off)) return true;
         }
-        // this pair has a button of its own
-        return on.equals(base(l, true)) && off.equals(base(l, false));
+        return false;
+    }
+
+    private static boolean known(JSONObject l, JSONObject pair) {
+        String on = pair.optString("on"), off = pair.optString("off");
+        // the ready-made pair has a button of its own
+        return saved(l, on, off) || on.equals(base(l, true)) && off.equals(base(l, false));
     }
 
     /** The ready-made pair, which the user can change. */
@@ -236,20 +240,31 @@ final class Looks {
     static Added putBack(JSONObject l, int at, JSONObject pair) throws JSONException {
         if (known(l, pair)) return Added.KNOWN;
         if (words(l).length() >= MAX_WORDS) return Added.FULL;
-        JSONArray next = new JSONArray();
-        int to = Math.min(at, words(l).length());
-        for (int i = 0; i <= words(l).length(); i++) {
-            if (i == to) next.put(pair);
-            if (i < words(l).length()) next.put(words(l).get(i));
-        }
-        l.put("words", next);
+        l.put("words", insert(words(l), at, pair));
         return Added.YES;
+    }
+
+    /** A copy of a list with one more in it, at the end when its place is past that. */
+    static JSONArray insert(JSONArray list, int at, JSONObject what) throws JSONException {
+        JSONArray next = new JSONArray();
+        int to = Math.min(at, list.length());
+        for (int i = 0; i <= list.length(); i++) {
+            if (i == to) next.put(what);
+            if (i < list.length()) next.put(list.get(i));
+        }
+        return next;
     }
 
     /** Keeps the pair that was used last, for the next item. */
     static void remember(JSONObject l, String on, String off) throws JSONException {
         JSONObject p = pair(on, off);
         if (!p.getString("on").isEmpty() || !p.getString("off").isEmpty()) l.put("last", p);
+    }
+
+    /** Remembers the words of an item. save: also keeps them as a name; otherwise returns null. */
+    static Added keep(JSONObject l, String on, String off, boolean save) throws JSONException {
+        remember(l, on, off);
+        return save ? addWords(l, on, off) : null;
     }
 
     static String lastWord(JSONObject l, boolean on) {

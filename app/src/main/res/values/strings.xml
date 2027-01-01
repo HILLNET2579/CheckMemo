@@ -3,7 +3,7 @@
     <string name="app_name">체크 메모</string>
     <string name="widget_desc">메모와 체크 항목을 홈 화면에서 바로 관리해요</string>
     <string name="title">메모</string>
-    <string name="empty">메모 없음</string>
+    <string name="empty">항목 없음</string>
     <string name="pick_doc">문서 선택</string>
     <string name="undo">되돌리기</string>
     <string name="redo">다시 실행</string>

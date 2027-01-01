@@ -43,8 +43,8 @@ final class RowList extends LinearLayout {
     private final Drawable trash, pencil;
     private final Runnable hold = this::startDrag, autoScroll = this::autoScroll;
 
-    /** Whether rows can be moved; whether a deleted row slides out at once. */
-    boolean sortable, slidesOut;
+    /** Whether rows can be moved; whether a deleted row slides out at once; whether a swipe can change a row. */
+    boolean sortable, slidesOut, changeable = true;
 
     private View row;
     private float downX, downY, lastRawY, dragRawY;
@@ -169,7 +169,8 @@ final class RowList extends LinearLayout {
 
     /** What a swipe does, by its direction. */
     private int action(float x) {
-        return x < 0 ? leftAction : rightAction;
+        int action = x < 0 ? leftAction : rightAction;
+        return action == Store.SWIPE_EDIT && !changeable ? Store.SWIPE_NONE : action;
     }
 
     private void reset() {

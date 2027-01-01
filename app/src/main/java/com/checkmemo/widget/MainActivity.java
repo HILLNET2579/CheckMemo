@@ -33,10 +33,12 @@ public class MainActivity extends ScreenActivity {
 
         JSONArray docs = State.shownDocs(Store.load(this));
         RowList rows = new RowList(this, new RowList.Listener() {
-            public void change(int i) { edit(docs.optJSONObject(i).optLong("id")); }
+            public void change(int i) {}
             public void delete(int i) { MainActivity.this.delete(docs.optJSONObject(i)); }
             public void move(int from, int to) {}
         });
+        // A tap already opens a document
+        rows.changeable = false;
         for (int i = 0; i < docs.length(); i++) rows.addRow(docRow(docs.optJSONObject(i)), null);
         LinearLayout list = withAddRow(rows, docs.length() > 0, "새 문서", v -> startActivity(new Intent(this, NewDocActivity.class)));
 
@@ -57,8 +59,8 @@ public class MainActivity extends ScreenActivity {
         row.addView(text(name, 17, ink, true), weight());
         row.addView(text(State.items(d).length() + "개", 15, soft, false), wrap());
         View more = icon(R.drawable.ic_more, name + " 관리");
-        more.setOnClickListener(v -> popup(v, new String[]{"수정", "템플릿으로 저장", "삭제"},
-                new int[]{R.drawable.ic_edit, R.drawable.ic_template, R.drawable.ic_trash}, new Runnable[]{() -> edit(id), () -> saveTemplate(d), () -> delete(d)}));
+        more.setOnClickListener(v -> popup(v, new String[]{"템플릿으로 저장", "삭제"},
+                new int[]{R.drawable.ic_template, R.drawable.ic_trash}, new Runnable[]{() -> saveTemplate(d), () -> delete(d)}));
         row.addView(more);
         return row;
     }

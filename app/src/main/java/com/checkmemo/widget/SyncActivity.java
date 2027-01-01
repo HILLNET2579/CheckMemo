@@ -41,7 +41,7 @@ public class SyncActivity extends MemoActivity {
         long at = Store.syncAt(this);
         LinearLayout p = panel();
         p.addView(text("드라이브 동기화", 18, ink, true), margins(0, 0, 0, 10));
-        String status = !on ? "연결하면 여러 기기에서 같은 메모를 볼 수 있어요. 메모는 내 드라이브의 앱 전용 공간에 저장돼요."
+        String status = !on ? "연결하면 여러 기기에서 같은 문서를 볼 수 있어요. 문서는 내 드라이브의 앱 전용 공간에 저장돼요."
                 : at == 0 ? "아직 동기화하지 않았어요"
                 : "마지막 동기화: " + DateUtils.formatDateTime(this, at, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME);
         p.addView(text(status, 14, soft, false), match());

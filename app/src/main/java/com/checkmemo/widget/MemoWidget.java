@@ -197,7 +197,7 @@ public class MemoWidget extends AppWidgetProvider {
         // pencil: edit mode on/off; in edit mode it is a check, and the button of the settings shows
         v.setOnClickPendingIntent(R.id.btn_edit, broadcast(ctx, "edit_mode", widgetId, docId));
         t.background(v, R.id.btn_edit, edit ? Th.DISC_ACC : Th.DISC_TRK, edit ? Th.ACCENT : Th.TRACK);
-        v.setImageViewResource(R.id.btn_edit, edit ? R.drawable.ic_check : R.drawable.ic_edit);
+        v.setImageViewResource(R.id.btn_edit, edit ? R.drawable.ic_check : R.drawable.ic_tune);
         t.color(v, R.id.btn_edit, "setColorFilter", edit ? Th.ON_ACCENT : Th.INK);
         v.setContentDescription(R.id.btn_edit, ctx.getString(edit ? R.string.done : R.string.edit));
 

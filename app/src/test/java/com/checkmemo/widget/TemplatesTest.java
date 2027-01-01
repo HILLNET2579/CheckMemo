@@ -75,7 +75,7 @@ public class TemplatesTest {
         List<JSONObject> all = Templates.all(l);
         assertEquals("장바구니", all.get(0).getString("name"));
         assertEquals("기능 예시", all.get(1).getString("name"));
-        assertFalse(Templates.remove(l, all.get(0).getString("uid")));
+        assertEquals(-1, Templates.remove(l, all.get(0).getString("uid")));
         assertEquals(5, made(all.get(0)).length());
         JSONArray tour = made(all.get(1));
         assertEquals("우산 (왼쪽 상자를 눌러 상태를 바꿔요)", tour.getJSONObject(2).getString("text"));
@@ -122,5 +122,53 @@ public class TemplatesTest {
         assertFalse(Templates.start(used, LocalDate.of(2026, 12, 28), 10));
         assertEquals(1, State.docs(used).length());
         assertEquals(1, State.items(State.doc(used, first)).length());
+    }
+
+    private void save(String name) throws Exception {
+        State.renameDoc(s, doc, name, 6);
+        assertEquals(Templates.Saved.YES, Templates.save(l, State.doc(s, doc), false));
+    }
+
+    @Test
+    public void aDeletedTemplateComesBackAsItWas() throws Exception {
+        for (String name : new String[]{"a", "b", "c"}) save(name);
+        String before = Templates.saved(l).toString();
+        JSONObject b = Templates.saved(l).getJSONObject(1);
+        int at = Templates.remove(l, b.getString("uid"));
+        assertEquals(1, at);
+        assertEquals(2, Templates.saved(l).length());
+        assertEquals(Templates.Saved.YES, Templates.putBack(l, at, b));
+        assertEquals(before, Templates.saved(l).toString());
+    }
+
+    @Test
+    public void theLastTemplateComesBackIntoAnEmptyList() throws Exception {
+        save("a");
+        JSONObject a = Templates.saved(l).getJSONObject(0);
+        Templates.remove(l, a.getString("uid"));
+        // Its place may be past the end when others went too
+        assertEquals(Templates.Saved.YES, Templates.putBack(l, 5, a));
+        assertEquals("a", Templates.saved(l).getJSONObject(0).getString("name"));
+    }
+
+    @Test
+    public void aTemplateDoesNotComeBackOverAnotherOfItsName() throws Exception {
+        save("a");
+        JSONObject a = Templates.saved(l).getJSONObject(0);
+        Templates.remove(l, a.getString("uid"));
+        save("a");
+        String now = l.toString();
+        assertEquals(Templates.Saved.EXISTS, Templates.putBack(l, 0, a));
+        assertEquals(now, l.toString());
+    }
+
+    @Test
+    public void aTemplateDoesNotComeBackIntoAFullList() throws Exception {
+        save("gone");
+        JSONObject gone = Templates.saved(l).getJSONObject(0);
+        Templates.remove(l, gone.getString("uid"));
+        for (int i = 0; i < Templates.MAX; i++) save("t" + i);
+        assertEquals(Templates.Saved.FULL, Templates.putBack(l, 0, gone));
+        assertEquals(Templates.MAX, Templates.saved(l).length());
     }
 }

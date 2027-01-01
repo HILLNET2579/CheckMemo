@@ -68,7 +68,8 @@ public class MenuActivity extends ScreenActivity {
         list.addView(group(motion()), margins(0, 8, 0, 0));
         list.addView(text("상호작용", 14, soft, true), margins(16, 28, 0, 0));
         list.addView(group(
-                entry("기본 체크 이름", Looks.base(l, true) + "/" + Looks.base(l, false), this::openBase),
+                entry("체크 이름", Looks.base(l, true) + "/" + Looks.base(l, false), this::openBase),
+                flip("커스텀 이름 자동 저장", Store.savesNames(this), to -> Store.setSavesNames(this, to)),
                 entry("항목 버튼 표시", buttons(), this::openButtons),
                 entry("스와이프 설정", "← " + name(Store.swipe(this, true)) + "   → " + name(Store.swipe(this, false)), this::openSwipe),
                 entry("반응 속도", "꾹 누르기 " + Store.holdMs(this) + "ms", this::openHold)), margins(0, 8, 0, 0));
@@ -208,8 +209,8 @@ public class MenuActivity extends ScreenActivity {
 
     private void openBase() {
         LinearLayout p = panel();
-        p.addView(text("기본 체크 이름", 18, ink, true), match());
-        p.addView(text("체크리스트를 만들 때 바로 고를 수 있는 이름이에요. 이미 만든 항목은 바뀌지 않아요.", 13, soft, false), margins(0, 6, 0, 0));
+        p.addView(text("체크 이름", 18, ink, true), match());
+        p.addView(text("체크 항목을 만들 때 바로 고를 수 있는 이름이에요. 이미 만든 항목은 바뀌지 않아요.", 13, soft, false), margins(0, 6, 0, 0));
         EditText on = field("", Looks.WORD_MAX), off = field("", Looks.WORD_MAX);
         on.setText(Looks.base(Store.looks(this), true));
         off.setText(Looks.base(Store.looks(this), false));

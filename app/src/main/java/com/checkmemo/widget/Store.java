@@ -263,6 +263,15 @@ final class Store {
         prefs(ctx).edit().putBoolean("editButton", edit).putBoolean("deleteButton", delete).apply();
     }
 
+    /** Whether the words typed for an item are kept as a name too. */
+    static boolean savesNames(Context ctx) {
+        return prefs(ctx).getBoolean("saveNames", true);
+    }
+
+    static void setSavesNames(Context ctx, boolean to) {
+        prefs(ctx).edit().putBoolean("saveNames", to).apply();
+    }
+
     // ---- the choice that the input window opens with next time ----
 
     static int lastKind(Context ctx) {

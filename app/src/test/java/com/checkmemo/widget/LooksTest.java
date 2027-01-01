@@ -416,4 +416,38 @@ public class LooksTest {
         Looks.take(l, Looks.export(Looks.empty()));
         assertTrue(Looks.noMotion(l));
     }
+
+    @Test
+    public void onlyASavedPairIsSaved() throws Exception {
+        JSONObject l = Looks.empty();
+        assertFalse(Looks.saved(l, "확정", "미정"));
+        Looks.addWords(l, "확정", "미정");
+        assertTrue(Looks.saved(l, "확정", "미정"));
+        assertFalse(Looks.saved(l, "미정", "확정"));
+        assertFalse("the ready-made pair has its own button", Looks.saved(l, "있음", "없음"));
+        assertFalse(Looks.saved(l, "", ""));
+    }
+
+    @Test
+    public void wordsThatWereUsedAreKeptAsANameOnlyWhenAsked() throws Exception {
+        JSONObject l = Looks.empty();
+        assertNull(Looks.keep(l, "예약함", "예약 전", false));
+        assertEquals("예약함", Looks.lastWord(l, true));
+        assertFalse(Looks.saved(l, "예약함", "예약 전"));
+        assertEquals(Looks.Added.YES, Looks.keep(l, "예약함", "예약 전", true));
+        assertTrue(Looks.saved(l, "예약함", "예약 전"));
+        assertEquals(Looks.Added.KNOWN, Looks.keep(l, "예약함", "예약 전", true));
+        assertEquals(1, Looks.words(l).length());
+    }
+
+    @Test
+    public void wordsThatCannotBeANameAreStillRemembered() throws Exception {
+        JSONObject l = Looks.empty();
+        assertEquals(Looks.Added.BLANK, Looks.keep(l, "예약함", "", true));
+        assertEquals("예약함", Looks.lastWord(l, true));
+        for (int i = 0; i < Looks.MAX_WORDS; i++) Looks.addWords(l, "a" + i, "b");
+        assertEquals(Looks.Added.FULL, Looks.keep(l, "새것", "헌것", true));
+        assertEquals("새것", Looks.lastWord(l, true));
+        assertEquals(Looks.MAX_WORDS, Looks.words(l).length());
+    }
 }

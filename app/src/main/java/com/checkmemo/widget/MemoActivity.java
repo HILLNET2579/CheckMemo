@@ -280,6 +280,39 @@ abstract class MemoActivity extends Activity {
         return press(v, 10);
     }
 
+    /** One of many choices, as wide as its words. trash: a tap deletes it. */
+    TextView chip(String s, boolean trash) {
+        TextView v = choice(s, 13);
+        v.setMaxLines(2);
+        v.setPadding(dp(12), dp(6), dp(12), dp(6));
+        if (trash) {
+            Drawable icon = getDrawable(R.drawable.ic_trash).mutate();
+            icon.setTint(soft);
+            icon.setBounds(0, 0, dp(16), dp(16));
+            v.setCompoundDrawablesRelative(null, null, icon, null);
+            v.setCompoundDrawablePadding(dp(6));
+            v.setContentDescription(s + " 삭제");
+        }
+        paintChoice(v, false, false);
+        return v;
+    }
+
+    /** A quiet button inside a window. */
+    TextView small(String s, Runnable tap) {
+        TextView b = button(s, soft);
+        b.setTextSize(14);
+        b.setOnClickListener(v -> tap.run());
+        return b;
+    }
+
+    /** A quiet button on a line of its own, with its words in line with what is above. */
+    TextView line(String s, Runnable tap) {
+        TextView b = small(s, tap);
+        b.setGravity(Gravity.CENTER_VERTICAL);
+        b.setPadding(0, 0, dp(12), 0);
+        return b;
+    }
+
     /** A title and a row of choices below it, with the one that is chosen now. */
     void choices(LinearLayout to, String title, String[] names, int[] values, int now, IntConsumer pick) {
         to.addView(label(title), margins(0, 14, 0, 6));

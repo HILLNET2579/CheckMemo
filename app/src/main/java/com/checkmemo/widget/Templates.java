@@ -35,7 +35,7 @@ final class Templates {
 
     private static JSONObject tour() throws JSONException {
         return of(TOUR, "기능 예시", new JSONArray()
-                .put(State.fields("글자를 누르면 수정하고, 위젯의 연필을 누르면 지우거나 옮길 수 있어요", false, null, null))
+                .put(State.fields("글자를 누르면 수정하고, 위젯의 맨 위 오른쪽 버튼을 누르면 지우거나 옮길 수 있어요", false, null, null))
                 .put(State.fields("상자를 눌러서 체크해 보세요", true, null, null))
                 .put(State.fields("우산 (왼쪽 상자를 눌러 상태를 바꿔요)", true, "있음", "없음"))
                 .put(State.fields("여행 숙소 (왼쪽 상자를 눌러 상태를 바꿔요)", true, "확정", "미정"))
@@ -89,11 +89,19 @@ final class Templates {
         return Saved.YES;
     }
 
-    static boolean remove(JSONObject l, String uid) throws JSONException {
+    /** Returns the place that it had, or -1. */
+    static int remove(JSONObject l, String uid) {
         int at = indexOf(l, "uid", uid);
-        if (at < 0) return false;
-        saved(l).remove(at);
-        return true;
+        if (at >= 0) saved(l).remove(at);
+        return at;
+    }
+
+    /** Undoes remove(), unless there is another of its name by now or the list is full. */
+    static Saved putBack(JSONObject l, int at, JSONObject t) throws JSONException {
+        if (indexOf(l, "uid", t.optString("uid")) >= 0 || indexOf(l, "name", t.optString("name")) >= 0) return Saved.EXISTS;
+        if (saved(l).length() >= MAX) return Saved.FULL;
+        l.put(KEY, Looks.insert(saved(l), at, t));
+        return Saved.YES;
     }
 
     /** Adds those of a file that are not here. Returns whether some had no room. */
